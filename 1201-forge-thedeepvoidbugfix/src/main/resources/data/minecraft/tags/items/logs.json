@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "the_deep_void:infested_rotten_log",
+    "the_deep_void:rotten_log",
+    "the_deep_void:rotten_wood",
+    "the_deep_void:stripped_rotten_log",
+    "the_deep_void:stripped_rotten_wood"
+  ]
+}
