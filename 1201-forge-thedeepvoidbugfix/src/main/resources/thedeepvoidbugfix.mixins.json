@@ -35,6 +35,7 @@
     "entity.EntityPersistenceAndDespawnMixin",
     "entity.EntityTypeBuilderAccessor",
     "entity.EntityTypeRegistrationMixin",
+    "entity.ExplosionImmunityTagFixMixin",
     "entity.FleshWormFixMixin",
     "entity.FlyingStrollGoalOptimizeMixin",
     "entity.GiantShadowHandHurtFixMixin",

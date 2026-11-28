@@ -18,14 +18,17 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.food.FoodProperties;
@@ -470,6 +473,63 @@ public final class TdvBugFixGameTests {
             helper.assertTrue(postErrorExecuted.get(), "workQueue 前置任务抛异常后阻断了后续任务执行");
             helper.succeed();
         });
+    }
+
+    /**
+     * 7. 校验 MCR-60：爆炸免疫实体面对带实体归属的爆炸（DamageTypes.PLAYER_EXPLOSION）时免疫伤害且不扣血，同时 /kill 仍正常生效。
+     */
+    @GameTest(template = "empty", timeoutTicks = 40)
+    public static void explosionImmunityBlocksPlayerExplosion(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos absPos = helper.absolutePos(new BlockPos(2, 2, 2));
+
+        Creeper creeper = EntityType.CREEPER.create(level);
+        helper.assertTrue(creeper != null, "无法创建测试用 Creeper 实体");
+        try {
+            DamageSource playerExplosion = level.damageSources().explosion(creeper, creeper);
+            helper.assertTrue(playerExplosion.is(DamageTypes.PLAYER_EXPLOSION)
+                            && !playerExplosion.is(DamageTypes.EXPLOSION)
+                            && playerExplosion.is(DamageTypeTags.IS_EXPLOSION),
+                    "测试爆炸伤害源必须为 PLAYER_EXPLOSION 且携带 IS_EXPLOSION 标签");
+
+            DamageSource genericKill = level.damageSources().genericKill();
+            List<RegistryObject<? extends EntityType<? extends LivingEntity>>> targets = List.of(
+                    TheDeepVoidModEntities.EXECUTIONER,
+                    TheDeepVoidModEntities.CHAINED_WEAVER,
+                    TheDeepVoidModEntities.BOG_WALKER,
+                    TheDeepVoidModEntities.IDLING_APOSTLE,
+                    TheDeepVoidModEntities.SLEEPING_PRIMORDIAL_CRAWLER
+            );
+
+            for (RegistryObject<? extends EntityType<? extends LivingEntity>> typeObj : targets) {
+                LivingEntity entity = typeObj.get().create(level);
+                helper.assertTrue(entity != null, "无法创建待测爆炸免疫实体：" + typeObj.getId());
+                entity.moveTo(absPos.getX() + 0.5, absPos.getY() + 1.0, absPos.getZ() + 0.5);
+                level.addFreshEntity(entity);
+                try {
+                    float beforeHealth = entity.getHealth();
+                    boolean explosionHurt = entity.hurt(playerExplosion, 20.0F);
+                    helper.assertTrue(!explosionHurt,
+                            "爆炸免疫实体被 PLAYER_EXPLOSION 击穿：" + typeObj.getId());
+                    helper.assertTrue(entity.getHealth() == beforeHealth && entity.isAlive() && !entity.isRemoved(),
+                            "爆炸免疫实体在 PLAYER_EXPLOSION 后发生异常扣血或被移除：" + typeObj.getId()
+                                    + " (before=" + beforeHealth + ", after=" + entity.getHealth() + ")");
+
+                    boolean killHurt = entity.hurt(genericKill, 10000.0F);
+                    boolean defeated = !entity.isAlive() || entity.isDeadOrDying() || entity.isRemoved();
+                    helper.assertTrue(killHurt && defeated,
+                            "爆炸免疫实体未能被 BYPASSES_INVULNERABILITY (/kill) 正常击杀：" + typeObj.getId()
+                                    + " (hurt=" + killHurt + ", hp=" + entity.getHealth() + ")");
+                } finally {
+                    if (!entity.isRemoved()) {
+                        entity.discard();
+                    }
+                }
+            }
+        } finally {
+            creeper.discard();
+        }
+        helper.succeed();
     }
 
     /**

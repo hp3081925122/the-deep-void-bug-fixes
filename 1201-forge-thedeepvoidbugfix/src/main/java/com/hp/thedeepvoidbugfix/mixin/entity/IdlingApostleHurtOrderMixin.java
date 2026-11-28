@@ -44,7 +44,7 @@ public abstract class IdlingApostleHurtOrderMixin extends PathfinderMob {
                 || source.is(DamageTypes.CACTUS)
                 || source.is(DamageTypes.DROWN)
                 || source.is(DamageTypes.LIGHTNING_BOLT)
-                || source.is(DamageTypes.EXPLOSION)
+                || source.is(DamageTypeTags.IS_EXPLOSION)
                 || source.is(DamageTypes.FALLING_ANVIL)
                 || source.is(DamageTypes.DRAGON_BREATH)
                 || source.is(DamageTypes.WITHER)

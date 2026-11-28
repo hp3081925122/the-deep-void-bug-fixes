@@ -115,7 +115,7 @@ public final class TdvBugFixConfig {
                     .comment("补齐 299 个可见方块 MapColor、修复 6 块挖掘工具硬编码与光照/碰撞/计划刻风暴、加固全部 14 个方块实体并阻断石棺等伪容器吞物。")
                     .define("fixBlocksMapColorsAndBlockEntities", true);
             fixEntitiesProjectilesAndSpawning = builder
-                    .comment("收敛 190 实体追踪半径与 57 处 MobCategory 错配、修复野生可驯服怪物占刷怪池与大半径刷怪扫描、加固 54 种投射物、108 实体冗余尺寸刷新与 4 种 /kill 杀不死实体。")
+                    .comment("收敛 190 实体追踪半径与 57 处 MobCategory 错配、修复野生可驯服怪物占刷怪池与大半径刷怪扫描、加固 54 种投射物、108 实体冗余尺寸刷新、4 种 /kill 杀不死实体与 34 种爆炸免疫实体漏判 PLAYER_EXPLOSION（MCR-60）。")
                     .define("fixEntitiesProjectilesAndSpawning", true);
             fixMobBlockBreakingProtection = builder
                     .comment("为生物与方块破块/覆盖过程（ActiveFlesh、Stalker、Preserver、Gravekeeper、WardenOfThePit 等）补充 mobGriefing、不可破坏硬度与容器方块保护。")
