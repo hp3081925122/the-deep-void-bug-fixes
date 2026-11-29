@@ -67,6 +67,7 @@
     "item.SulfurTntDispensedExtensionMixin",
     "item.TooltipEventThreeArgGuardMixin",
     "item.TooltipEventTwoArgGuardMixin",
+    "item.VoidedHeartCraftingRemainingMixin",
     "item.VoidriumBulwarkTickNbtMixin",
     "network.AmbientSoundProcedureMixin",
     "network.ArmorToggleLocalizationMixin",

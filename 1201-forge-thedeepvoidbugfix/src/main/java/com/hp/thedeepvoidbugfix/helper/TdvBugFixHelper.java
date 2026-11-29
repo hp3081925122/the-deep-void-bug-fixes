@@ -328,4 +328,17 @@ public final class TdvBugFixHelper {
         double result = numerator / denominator;
         return Double.isNaN(result) || Double.isInfinite(result) ? fallback : result;
     }
+
+    /**
+     * 计算非损耗类合成留存物品（如 VoidedHeartItem）的留存副本（修复 MCR-66）：
+     * 基于原物品栈复制并规范数量为 1，完整保留附魔、铁砧自定义名称与全部 NBT。
+     */
+    public static ItemStack createPreservedCraftingRemaining(ItemStack original) {
+        if (original == null || original.isEmpty()) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack copy = original.copy();
+        copy.setCount(1);
+        return copy;
+    }
 }

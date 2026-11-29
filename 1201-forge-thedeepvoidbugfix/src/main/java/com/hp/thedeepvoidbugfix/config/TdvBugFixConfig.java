@@ -127,7 +127,7 @@ public final class TdvBugFixConfig {
 
             builder.push("gameplay_and_polish");
             fixCombatEffectsBossesAndProcedures = builder
-                    .comment("修复秃鹫套死循环、递归爆栈、虚空斗篷永久旁观/提权创造、属性坏档、药水 CME 与提前引爆、灵魂织者球/原始骨爬者/使徒/血肉蠕虫/伪九头蛇/潜行者 Boss 缺陷、MCR-45/53/54 及极端实体扫描。")
+                    .comment("修复秃鹫套死循环、递归爆栈、虚空斗篷永久旁观/提权创造、属性坏档、药水 CME 与提前引爆、灵魂织者球/原始骨爬者/使徒/血肉蠕虫/伪九头蛇/潜行者 Boss 缺陷、虚空之心合成留存保留附魔与 NBT（MCR-66）、MCR-45/53/54 及极端实体扫描。")
                     .define("fixCombatEffectsBossesAndProcedures", true);
             fixGrimberryPieSaturation = builder
                     .comment("修复阴郁浆果派（Grimberry Pie）误填 saturationMod=10.0F（160 点饱和度）的问题，修正为合理的 1.0F。")

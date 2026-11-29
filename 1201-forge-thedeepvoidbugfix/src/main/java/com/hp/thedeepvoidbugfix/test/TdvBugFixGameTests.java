@@ -11,6 +11,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.PlayerAdvancements;
@@ -37,6 +38,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -617,6 +619,32 @@ public final class TdvBugFixGameTests {
                 return;
             }
         }
+        helper.succeed();
+    }
+
+    /**
+     * 9. 验证虚空之心（VoidedHeartItem）参与合成留存时完整保留附魔、自定义名称与自定义 NBT，且数量规范为 1（MCR-66）。
+     */
+    @GameTest(template = "empty", timeoutTicks = 40)
+    public static void verifyVoidedHeartCraftingRemainingPreservesNbt(GameTestHelper helper) {
+        ItemStack heart = new ItemStack(TheDeepVoidModItems.VOIDED_HEART.get(), 2);
+        heart.enchant(Enchantments.UNBREAKING, 3);
+        heart.setHoverName(Component.literal("SoulRelic"));
+        heart.getOrCreateTag().putString("tdv_custom_marker", "kept");
+
+        ItemStack remaining = heart.getCraftingRemainingItem();
+        helper.assertFalse(remaining.isEmpty(), "VoidedHeart 合成留存物不应为空");
+        helper.assertTrue(remaining.is(TheDeepVoidModItems.VOIDED_HEART.get()), "VoidedHeart 合成留存物物品类型异常");
+        helper.assertTrue(remaining.getCount() == 1, "VoidedHeart 合成留存物数量应规范为 1，实际: " + remaining.getCount());
+        helper.assertTrue(remaining.getEnchantmentLevel(Enchantments.UNBREAKING) == 3, "VoidedHeart 合成留存物丢失附魔");
+        helper.assertTrue(remaining.hasCustomHoverName() && "SoulRelic".equals(remaining.getHoverName().getString()),
+                "VoidedHeart 合成留存物丢失自定义名称");
+        helper.assertTrue(remaining.hasTag() && "kept".equals(remaining.getTag().getString("tdv_custom_marker")),
+                "VoidedHeart 合成留存物丢失自定义 NBT");
+        helper.assertTrue(remaining != heart, "VoidedHeart 合成留存物应为独立副本而非原栈引用");
+        heart.getOrCreateTag().putString("tdv_custom_marker", "mutated");
+        helper.assertTrue("kept".equals(remaining.getTag().getString("tdv_custom_marker")),
+                "修改原栈 NBT 不应污染已返回的留存副本");
         helper.succeed();
     }
 
