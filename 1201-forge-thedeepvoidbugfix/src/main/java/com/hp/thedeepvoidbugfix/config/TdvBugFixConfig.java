@@ -106,7 +106,7 @@ public final class TdvBugFixConfig {
                     .comment("修复物理专用服务端上 57 个物品 Tooltip、ItemTooltipEvent、ItemAnimationFactory 与维度客户端直引导致的崩溃。")
                     .define("fixDedicatedServerCrashes", true);
             fixContainersPacketsAndDupes = builder
-                    .comment("修复坏死皮背包、入殓师交易、灵魂熔炉、按键坐骑包、饕餮方块 ItemStack.EMPTY 污染、古罐、拟态之心、无限箭袋与经验瓶等刷物/越权漏洞。")
+                    .comment("修复坏死皮背包、入殓师交易、灵魂熔炉、按键坐骑包、饕餮方块 ItemStack.EMPTY 污染、古罐、拟态之心、无限箭袋、经验瓶等刷物/越权漏洞，以及 4 个自定义容器 moveItemStackTo 合并分支误传槽内物品栈校验 mayPlace（MCR-61）。")
                     .define("fixContainersPacketsAndDupes", true);
             builder.pop();
 

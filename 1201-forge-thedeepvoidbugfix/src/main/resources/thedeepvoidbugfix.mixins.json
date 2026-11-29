@@ -70,6 +70,7 @@
     "item.VoidriumBulwarkTickNbtMixin",
     "network.AmbientSoundProcedureMixin",
     "network.ArmorToggleLocalizationMixin",
+    "network.ContainerMoveItemStackToFixMixin",
     "network.HunterCooldownWorldTickMixin",
     "network.KeyPacketsGuardMixin",
     "network.MountFlyGuardMixin",

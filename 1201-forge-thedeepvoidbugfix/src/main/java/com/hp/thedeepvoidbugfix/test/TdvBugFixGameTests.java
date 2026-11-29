@@ -21,6 +21,7 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
@@ -32,6 +33,8 @@ import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.food.FoodProperties;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.EmptyBlockGetter;
@@ -59,6 +62,10 @@ import net.sombrius.thedeepvoid.init.TheDeepVoidModEntities;
 import net.sombrius.thedeepvoid.init.TheDeepVoidModItems;
 import net.sombrius.thedeepvoid.procedures.GluttonBlockHopperProcedure;
 import net.sombrius.thedeepvoid.procedures.MimicOnEntityTickUpdateProcedure;
+import net.sombrius.thedeepvoid.world.inventory.NecrosedSkinBackpackGUIMenu;
+import net.sombrius.thedeepvoid.world.inventory.SoulForgeGUIMenu;
+import net.sombrius.thedeepvoid.world.inventory.UndertakerTradeGuiMenu;
+import net.sombrius.thedeepvoid.world.inventory.VoidBagGuiMenu;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 
 import java.io.InputStreamReader;
@@ -73,6 +80,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Predicate;
 
 /**
  * The Deep Void Bug Fixes（1.20.1 Forge）服务端自动化 GameTest 验收套件。
@@ -530,6 +538,121 @@ public final class TdvBugFixGameTests {
             creeper.discard();
         }
         helper.succeed();
+    }
+
+    /**
+     * 8. 校验 MCR-61：全部 4 个自定义容器菜单的 moveItemStackTo 在堆叠合并分支均向 Slot#mayPlace 传入待移入栈 incomingStack，
+     * 不再误传槽内已有物品栈或 ItemStack.EMPTY。
+     */
+    @GameTest(template = "empty", timeoutTicks = 40)
+    public static void verifyContainerMoveItemStackToMayPlaceArg(GameTestHelper helper) {
+        Player player = helper.makeMockSurvivalPlayer();
+        List<AbstractContainerMenu> menus = List.of(
+                new NecrosedSkinBackpackGUIMenu(0, player.getInventory(), null),
+                new SoulForgeGUIMenu(0, player.getInventory(), null),
+                new UndertakerTradeGuiMenu(0, player.getInventory(), null),
+                new VoidBagGuiMenu(0, player.getInventory(), null)
+        );
+
+        for (AbstractContainerMenu menu : menus) {
+            String menuName = menu.getClass().getSimpleName();
+            Method moveMethod;
+            try {
+                moveMethod = resolveDeclaredMoveItemStackTo(menu.getClass());
+            } catch (NoSuchMethodException e) {
+                helper.fail("无法定位容器菜单的 moveItemStackTo 方法：" + menuName + " -> " + e.getMessage());
+                return;
+            }
+
+            try {
+                // 场景一：空槽扫描不得误传 ItemStack.EMPTY，非空同类槽仅当实参为 incomingStack 时允许合并
+                SimpleContainer mergeContainer = new SimpleContainer(2);
+                mergeContainer.setItem(1, new ItemStack(Items.COBBLESTONE, 1));
+                ItemStack incoming = new ItemStack(Items.COBBLESTONE, 2);
+                MayPlaceProbeSlot emptySlot = new MayPlaceProbeSlot(mergeContainer, 0, stack -> false);
+                MayPlaceProbeSlot mergeSlot = new MayPlaceProbeSlot(mergeContainer, 1, stack -> stack == incoming);
+                menu.slots.set(0, emptySlot);
+                menu.slots.set(1, mergeSlot);
+
+                boolean merged = (boolean) moveMethod.invoke(menu, incoming, 0, 2, false);
+                helper.assertTrue(merged, menuName + " 的 moveItemStackTo 合并分支未能完成合法堆叠合并");
+                helper.assertTrue(!emptySlot.receivedStacks.isEmpty(),
+                        menuName + " 合并循环未调用空槽 mayPlace");
+                for (int i = 0; i < emptySlot.receivedStacks.size(); i++) {
+                    ItemStack received = emptySlot.receivedStacks.get(i);
+                    boolean wasEmptyAtCall = emptySlot.receivedEmptyFlags.get(i);
+                    helper.assertTrue(received == incoming && received != ItemStack.EMPTY && !wasEmptyAtCall,
+                            menuName + " 空槽 mayPlace 在调用时误收到了非 incomingStack 或空栈参数：wasEmpty=" + wasEmptyAtCall);
+                }
+                helper.assertTrue(!mergeSlot.receivedStacks.isEmpty(),
+                        menuName + " 合并循环未调用目标槽 mayPlace");
+                for (int i = 0; i < mergeSlot.receivedStacks.size(); i++) {
+                    ItemStack received = mergeSlot.receivedStacks.get(i);
+                    boolean wasEmptyAtCall = mergeSlot.receivedEmptyFlags.get(i);
+                    helper.assertTrue(received == incoming && !wasEmptyAtCall,
+                            menuName + " 目标槽 mayPlace 误收到了槽内已有栈或空栈而非 incomingStack");
+                }
+                helper.assertTrue(mergeSlot.getItem().getCount() == 3 && incoming.isEmpty(),
+                        menuName + " 合并后槽内数量应为 3 且入参栈清空，实际 slot="
+                                + mergeSlot.getItem().getCount() + ", incoming=" + incoming.getCount());
+
+                // 场景二：反向校验，槽内已有栈合法但待移入栈被 mayPlace 拒绝时，绝不得绕过校验强行合并
+                SimpleContainer rejectContainer = new SimpleContainer(1);
+                rejectContainer.setItem(0, new ItemStack(Items.STONE, 1));
+                ItemStack forbiddenIncoming = new ItemStack(Items.STONE, 2);
+                MayPlaceProbeSlot rejectSlot = new MayPlaceProbeSlot(rejectContainer, 0, stack -> stack != forbiddenIncoming);
+                menu.slots.set(0, rejectSlot);
+
+                boolean movedForbidden = (boolean) moveMethod.invoke(menu, forbiddenIncoming, 0, 1, false);
+                helper.assertTrue(!movedForbidden,
+                        menuName + " 绕过了对 incomingStack 的 mayPlace 拒绝判定");
+                helper.assertTrue(rejectSlot.receivedStacks.size() == 1
+                                && rejectSlot.receivedStacks.get(0) == forbiddenIncoming,
+                        menuName + " 反向校验槽未精确收到 forbiddenIncoming 引用");
+                helper.assertTrue(rejectSlot.getItem().getCount() == 1 && forbiddenIncoming.getCount() == 2,
+                        menuName + " 拒绝合并后物品数量被意外改动：slot="
+                                + rejectSlot.getItem().getCount() + ", incoming=" + forbiddenIncoming.getCount());
+            } catch (ReflectiveOperationException e) {
+                helper.fail("反射调用 " + menuName + "#moveItemStackTo 失败：" + e.getMessage());
+                return;
+            }
+        }
+        helper.succeed();
+    }
+
+    /**
+     * 兼容 Mojmap 与 SRG 名称定位容器菜单覆写的 moveItemStackTo 保护方法。
+     */
+    private static Method resolveDeclaredMoveItemStackTo(Class<?> menuClass) throws NoSuchMethodException {
+        Method method;
+        try {
+            method = menuClass.getDeclaredMethod("moveItemStackTo", ItemStack.class, int.class, int.class, boolean.class);
+        } catch (NoSuchMethodException ignored) {
+            method = menuClass.getDeclaredMethod("m_38903_", ItemStack.class, int.class, int.class, boolean.class);
+        }
+        method.setAccessible(true);
+        return method;
+    }
+
+    /**
+     * 用于 GameTest 验证 Slot#mayPlace 实参引用与调用瞬间非空状态的探针槽位。
+     */
+    private static final class MayPlaceProbeSlot extends Slot {
+        private final Predicate<ItemStack> predicate;
+        private final List<ItemStack> receivedStacks = new ArrayList<>();
+        private final List<Boolean> receivedEmptyFlags = new ArrayList<>();
+
+        private MayPlaceProbeSlot(SimpleContainer container, int slotIndex, Predicate<ItemStack> predicate) {
+            super(container, slotIndex, 0, 0);
+            this.predicate = predicate;
+        }
+
+        @Override
+        public boolean mayPlace(ItemStack stack) {
+            this.receivedStacks.add(stack);
+            this.receivedEmptyFlags.add(stack.isEmpty());
+            return this.predicate.test(stack);
+        }
     }
 
     /**
