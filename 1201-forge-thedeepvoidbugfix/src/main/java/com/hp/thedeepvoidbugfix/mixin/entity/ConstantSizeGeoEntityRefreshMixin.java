@@ -114,17 +114,19 @@ import net.sombrius.thedeepvoid.entity.WatcherTeethEntity;
 import net.sombrius.thedeepvoid.entity.WatchingStalkerEntity;
 import net.sombrius.thedeepvoid.entity.WeaverOfSoulsBossEntity;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * 修复 MCR-20：覆盖全部 108 个恒定体型 GeoEntity（排除 SoulOrbEntity、StalkerEntity、VoidbornEntity 三个动态体型实体），
+ * 修复 MCR-20：覆盖两版的恒定体型 GeoEntity（排除 SoulOrbEntity、StalkerEntity、VoidbornEntity 三个动态体型实体），
  * 跳过其 baseTick() 窗口内每 tick 冗余触发的 refreshDimensions() 与 EntityEvent.Size 广播开销，
  * 仅在初始化、姿态变更或幼年状态变更以及外部主动调用时正常刷新碰撞箱。
  */
-@Mixin({
+@Pseudo
+@Mixin(value = {
         AbductorEntity.class,
         AlphaBoneCrawlerEntity.class,
         ApostleBossEntity.class,
@@ -233,6 +235,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
         WatcherTeethEntity.class,
         WatchingStalkerEntity.class,
         WeaverOfSoulsBossEntity.class
+}, targets = {
+        "net.sombrius.thedeepvoid.entity.ChestMimicEntity",
+        "net.sombrius.thedeepvoid.entity.RippleEntity",
+        "net.sombrius.thedeepvoid.entity.FirstWeaverEntity"
 })
 public abstract class ConstantSizeGeoEntityRefreshMixin extends Mob {
     @Unique

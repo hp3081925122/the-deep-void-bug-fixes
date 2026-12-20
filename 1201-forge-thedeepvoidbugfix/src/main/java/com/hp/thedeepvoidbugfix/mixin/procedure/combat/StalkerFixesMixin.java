@@ -1,6 +1,7 @@
 package com.hp.thedeepvoidbugfix.mixin.procedure.combat;
 
 import com.hp.thedeepvoidbugfix.config.TdvBugFixConfig;
+import com.hp.thedeepvoidbugfix.helper.TdvBugFixHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
@@ -54,7 +55,7 @@ import java.util.UUID;
  * 1. StalkerEntityDiesProcedure：解除 if(var7 != null) 锁死的空击杀者死代码分支，坠虚空死亡也能重置玩家状态；
  * 2. StalkerSetsTargetProcedure & HollowedSetsAttackTargetProcedure：改用 event.setNewTarget(null) 正确取消索敌；
  * 3. StalkerEntityIsHurtProcedure：放行创造/旁观/无敌帧/举盾格挡/已取消事件；
- * 4. RideableEyekinEntityDiesProcedure：消除 2000³ 扫描并将 deep_void:eyekinSummoned 写回主人玩家。
+ * 4. RideableEyekinEntityDiesProcedure：消除 2000³ 扫描，只清理主人背包内绑定的眼魔鞍。
  */
 public final class StalkerFixesMixin {
 
@@ -334,8 +335,8 @@ public final class StalkerFixesMixin {
                     }
                 }
             }
-            if (owner instanceof Player) {
-                owner.getPersistentData().putBoolean("deep_void:eyekinSummoned", false);
+            if (owner instanceof Player player) {
+                TdvBugFixHelper.clearEyekinSaddle(player, entity.getUUID());
             }
         }
     }

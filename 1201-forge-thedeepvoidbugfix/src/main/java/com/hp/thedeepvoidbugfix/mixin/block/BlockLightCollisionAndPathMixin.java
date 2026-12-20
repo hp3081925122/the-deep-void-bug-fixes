@@ -9,10 +9,6 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.sombrius.thedeepvoid.block.BlueFireBlock;
-import net.sombrius.thedeepvoid.block.DungeonDarkSteelBarsActiveBlock;
-import net.sombrius.thedeepvoid.block.DungeonDarkSteelBarsBlock;
-import net.sombrius.thedeepvoid.block.FlailExecutionerSpawnerActiveBlock;
-import net.sombrius.thedeepvoid.block.FlailExecutionerSpawnerBlock;
 import net.sombrius.thedeepvoid.block.RottenButtonBlock;
 import net.sombrius.thedeepvoid.block.RottenPressurePlateBlock;
 import net.sombrius.thedeepvoid.block.SmoothAncientDeepslateButtonBlock;
@@ -47,10 +43,14 @@ public abstract class BlockLightCollisionAndPathMixin {
 
     @Unique
     private static boolean tdvbugfix$isMissingNoOcclusionBars(Object block) {
-        return block instanceof DungeonDarkSteelBarsBlock
-                || block instanceof DungeonDarkSteelBarsActiveBlock
-                || block instanceof FlailExecutionerSpawnerBlock
-                || block instanceof FlailExecutionerSpawnerActiveBlock;
+        // 这些方块在 1.99.6 已删除，构造其他模组方块时也不能解析旧类。
+        return switch (block.getClass().getName()) {
+            case "net.sombrius.thedeepvoid.block.DungeonDarkSteelBarsBlock",
+                 "net.sombrius.thedeepvoid.block.DungeonDarkSteelBarsActiveBlock",
+                 "net.sombrius.thedeepvoid.block.FlailExecutionerSpawnerBlock",
+                 "net.sombrius.thedeepvoid.block.FlailExecutionerSpawnerActiveBlock" -> true;
+            default -> false;
+        };
     }
 
     @Unique

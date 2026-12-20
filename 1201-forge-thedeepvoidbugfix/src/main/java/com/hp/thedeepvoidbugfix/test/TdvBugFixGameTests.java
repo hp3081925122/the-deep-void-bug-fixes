@@ -5,12 +5,17 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.stream.JsonReader;
 import com.hp.thedeepvoidbugfix.TheDeepVoidBugFixMod;
+import com.hp.thedeepvoidbugfix.helper.TdvBugFixHelper;
+import com.mojang.authlib.GameProfile;
+import io.netty.buffer.Unpooled;
+import java.util.UUID;
 import net.minecraft.advancements.AdvancementProgress;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -29,41 +34,50 @@ import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.phys.AABB;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.common.util.FakePlayerFactory;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 import net.minecraftforge.items.IItemHandlerModifiable;
+import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 import net.sombrius.thedeepvoid.TheDeepVoidMod;
 import net.sombrius.thedeepvoid.block.entity.DeepslateSarcophagusBlockBlockEntity;
 import net.sombrius.thedeepvoid.block.entity.DeepslateSarcophagusBlockEntity;
+import net.sombrius.thedeepvoid.configuration.DeepVoidConfigConfiguration;
 import net.sombrius.thedeepvoid.entity.KunaiEntity;
 import net.sombrius.thedeepvoid.entity.MimicEntity;
 import net.sombrius.thedeepvoid.init.TheDeepVoidModBlockEntities;
 import net.sombrius.thedeepvoid.init.TheDeepVoidModBlocks;
 import net.sombrius.thedeepvoid.init.TheDeepVoidModEntities;
 import net.sombrius.thedeepvoid.init.TheDeepVoidModItems;
+import net.sombrius.thedeepvoid.init.TheDeepVoidModMobEffects;
 import net.sombrius.thedeepvoid.procedures.GluttonBlockHopperProcedure;
 import net.sombrius.thedeepvoid.procedures.MimicOnEntityTickUpdateProcedure;
+import net.sombrius.thedeepvoid.procedures.SoulForgeGUIWhileThisGUIIsOpenTickProcedure;
 import net.sombrius.thedeepvoid.world.inventory.NecrosedSkinBackpackGUIMenu;
 import net.sombrius.thedeepvoid.world.inventory.SoulForgeGUIMenu;
 import net.sombrius.thedeepvoid.world.inventory.UndertakerTradeGuiMenu;
@@ -116,6 +130,159 @@ public final class TdvBugFixGameTests {
             "ambrosial_stem"
     );
 
+    @GameTest(template = "empty", timeoutTicks = 40)
+    public static void storageBindingAndPreview(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos rel = new BlockPos(2, 2, 2);
+        BlockPos pos = helper.absolutePos(rel);
+        FakePlayer owner = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "tdv-owner"));
+        FakePlayer other = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "tdv-other"));
+        owner.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+        other.moveTo(owner.getX(), owner.getY(), owner.getZ());
+        var ids = TdvBugFixHelper.has1996Content() ? List.of("soul_forge", "bone_fish_trap", "dark_steel_fish_trap")
+                : List.of("soul_forge");
+        for (String id : ids) {
+            Block block = ForgeRegistries.BLOCKS.getValue(new ResourceLocation("the_deep_void", id));
+            helper.setBlock(rel, block);
+            var storage = (RandomizableContainerBlockEntity) level.getBlockEntity(pos);
+            helper.assertTrue(storage != null, "未创建容器：" + id);
+            CompoundTag data = new CompoundTag();
+            data.putString("Lock", "key");
+            data.putString("CustomName", Component.Serializer.toJson(Component.literal("Test")));
+            storage.load(data);
+            helper.assertTrue(!storage.canOpen(owner) && storage.getDisplayName().getString().equals("Test"), "容器锁或命名失效");
+            owner.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STICK).setHoverName(Component.literal("key")));
+            AbstractContainerMenu menu = storage.createMenu(11, owner.getInventory(), owner);
+            owner.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            helper.assertTrue(menu != null && menu.stillValid(owner) && !menu.stillValid(other), "菜单绑定错误：" + id);
+            owner.containerMenu = menu;
+            if (menu instanceof SoulForgeGUIMenu forge) {
+                storage.setItem(0, new ItemStack(TheDeepVoidModItems.SOUL_SHARD.get(), 3));
+                storage.setItem(1, new ItemStack(Items.NETHERITE_INGOT, 3));
+                other.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STICK).setHoverName(Component.literal("key")));
+                var second = (SoulForgeGUIMenu) storage.createMenu(12, other.getInventory(), other);
+                other.containerMenu = second;
+                SoulForgeGUIWhileThisGUIIsOpenTickProcedure.execute(owner);
+                SoulForgeGUIWhileThisGUIIsOpenTickProcedure.execute(other);
+                helper.assertTrue(forge.get().get(2).getItem().getCount() == 3 && second.get().get(2).mayPickup(other),
+                        "合成预览数量不正确");
+                var pipe = storage.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.DOWN).orElseThrow(IllegalStateException::new);
+                helper.assertTrue(storage.getItem(2).isEmpty() && pipe.extractItem(2, 1, false).isEmpty(), "预览泄漏到真实库存");
+                var saved = storage.saveWithoutMetadata();
+                storage.load(saved);
+                helper.assertTrue(storage.getItem(2).isEmpty(), "预览写入存档");
+                forge.clicked(2, 0, ClickType.QUICK_MOVE, owner);
+                helper.assertTrue(owner.getInventory().countItem(TheDeepVoidModItems.SOUL_FUSED_INGOT.get()) == 3
+                        && storage.isEmpty() && !second.get().get(2).mayPickup(other), "快捷合成扣料或多人旧预览校验失败");
+                other.containerMenu = other.inventoryMenu;
+                storage.setItem(0, new ItemStack(TheDeepVoidModItems.SOUL_SHARD.get()));
+                storage.setItem(1, new ItemStack(Items.NETHERITE_INGOT));
+                SoulForgeGUIWhileThisGUIIsOpenTickProcedure.execute(owner);
+                forge.clicked(2, 0, ClickType.PICKUP, owner);
+                helper.assertTrue(forge.getCarried().is(TheDeepVoidModItems.SOUL_FUSED_INGOT.get())
+                        && forge.getCarried().getCount() == 1 && storage.isEmpty(), "普通合成扣料错误");
+            }
+            storage.invalidateCaps();
+            storage.reviveCaps();
+            helper.assertTrue(!menu.stillValid(owner), "旧菜单接受了新能力：" + id);
+            owner.containerMenu = owner.inventoryMenu;
+            storage.load(new CompoundTag());
+            var old = storage.createMenu(13, owner.getInventory(), owner);
+            helper.assertTrue(old != null && old.stillValid(owner), "容器未复原");
+            storage.setItem(0, new ItemStack(Items.GOLD_INGOT));
+            var mixed = storage.saveWithoutMetadata();
+            mixed.putString("LootTable", "minecraft:empty");
+            storage.load(mixed);
+            helper.assertTrue(storage.isEmpty() && !storage.saveWithoutMetadata().contains("LootTable"),
+                    "延迟战利品和旧库存同时生效");
+            helper.setBlock(rel, Blocks.AIR);
+            helper.setBlock(rel, block);
+            helper.assertTrue(!old.stillValid(owner), "同坐标重新放置容器时复用了旧菜单");
+            helper.setBlock(rel, Blocks.AIR);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 40)
+    public static void carriedOrbAndSaddle(GameTestHelper helper) {
+        Player owner = helper.makeMockSurvivalPlayer();
+        Player other = helper.makeMockSurvivalPlayer();
+        var level = helper.getLevel();
+        var attacker = EntityType.ZOMBIE.create(level);
+        var first = TheDeepVoidModEntities.SOUL_ORB.get().create(level);
+        var second = TheDeepVoidModEntities.SOUL_ORB.get().create(level);
+        helper.assertTrue(first != null && second != null && first.startRiding(owner, true)
+                && second.startRiding(other, true), "灵魂球挂载失败");
+        var source = level.damageSources().mobAttack(attacker);
+        owner.setAbsorptionAmount(4.0F);
+        owner.hurt(source, 2.0F);
+        owner.hurt(source, 1.0F);
+        helper.assertTrue(!first.isRemoved() && !second.isRemoved(), "吸收或无敌帧期间碎球");
+        owner.invulnerableTime = 0;
+        owner.setAbsorptionAmount(0.0F);
+        float before = owner.getHealth();
+        owner.hurt(source, 2.0F);
+        helper.assertTrue(owner.getHealth() < before && first.isRemoved() && !second.isRemoved(), "有效伤害没有精确结算携带的灵魂球");
+        second.discard();
+
+        var active = UUID.randomUUID();
+        String flag = TdvBugFixHelper.has1996Content() ? "eyekinSummoned" : "deep_void:eyekinSummoned";
+        ItemStack saddle = new ItemStack(TheDeepVoidModItems.EYEKIN_SADDLE.get());
+        saddle.getOrCreateTag().putUUID("tdvbugfix_eyekin_uuid", active);
+        saddle.getOrCreateTag().putBoolean(flag, true);
+        ItemStack unrelated = saddle.copy();
+        unrelated.getOrCreateTag().putUUID("tdvbugfix_eyekin_uuid", UUID.randomUUID());
+        owner.getInventory().setItem(0, saddle);
+        owner.getInventory().setItem(1, unrelated);
+        TdvBugFixHelper.clearEyekinSaddle(owner, active);
+        helper.assertTrue(!saddle.getTag().getBoolean(flag) && !saddle.getTag().hasUUID("tdvbugfix_eyekin_uuid")
+                && unrelated.getTag().getBoolean(flag), "坐骑死亡清理了错误的鞍");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 40)
+    public static void choiceMenuIdentity(GameTestHelper helper) {
+        var player = new FakePlayer(helper.getLevel(), new GameProfile(UUID.randomUUID(), "tdv-choice"));
+        var pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        int x = pos.getX(), y = pos.getY(), z = pos.getZ();
+        helper.assertTrue(!TdvBugFixHelper.validChoice(player, "first_choice", 0, x, y, z), "未打开菜单时不应接受选择");
+        for (String stage : List.of("first_choice", "second_choice", "third_choice")) {
+            var type = ForgeRegistries.MENU_TYPES.getValue(new ResourceLocation("the_deep_void", stage));
+            helper.assertTrue((type != null) == TdvBugFixHelper.has1996Content(), "选择菜单注册与原作版本不符");
+            if (type == null) {
+                continue;
+            }
+            var buffer = new FriendlyByteBuf(Unpooled.buffer());
+            try {
+                player.containerMenu = type.create(15, player.getInventory(), buffer.writeBlockPos(pos));
+                helper.assertTrue(TdvBugFixHelper.validChoice(player, stage, 2, x, y, z)
+                        && !TdvBugFixHelper.validChoice(player, stage, 3, x, y, z)
+                        && !TdvBugFixHelper.validChoice(player, stage, 0, x + 1, y, z)
+                        && !TdvBugFixHelper.validChoice(player, "void_bag_gui", 0, x, y, z), "选择菜单校验错误：" + stage);
+            } finally {
+                player.containerMenu = player.inventoryMenu;
+                buffer.release();
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 40)
+    public static void brokenArmorAmplifier(GameTestHelper helper) {
+        var player = helper.makeMockSurvivalPlayer();
+        var effect = TheDeepVoidModMobEffects.BROKEN_ARMOR.get();
+        var armor = player.getAttribute(Attributes.ARMOR);
+        var id = UUID.fromString("9cceef6b-390b-4032-9fad-e970a9faebbd");
+        effect.addAttributeModifiers(player, player.getAttributes(), 1);
+        var modifier = armor.getModifier(id);
+        double expected = Math.min(1.0, DeepVoidConfigConfiguration.BROKENARMORAMPLIFIER.get()
+                * (TdvBugFixHelper.has1996Content() ? 1.2 : 1.0));
+        helper.assertTrue(modifier != null && Math.abs(modifier.getAmount() + expected) < 0.000001, "破甲倍率未按原作版本生效");
+        effect.removeAttributeModifiers(player, player.getAttributes(), 1);
+        helper.assertTrue(armor.getModifier(id) == null, "移除破甲后仍残留修饰符");
+        helper.succeed();
+    }
+
     private TdvBugFixGameTests() {
     }
 
@@ -129,10 +296,10 @@ public final class TdvBugFixGameTests {
     }
 
     /**
-     * 2. 遍历全部 473 个注册方块，校验 100% 均具备有效地图色（非 MapColor.NONE）。
+     * 2. 遍历各版本全部注册方块，校验 100% 均具备有效地图色（非 MapColor.NONE）。
      */
     @GameTest(template = "empty", timeoutTicks = 40)
-    public static void verifyAll473BlockMapColors(GameTestHelper helper) {
+    public static void verifyAllBlockMapColors(GameTestHelper helper) {
         int total = 0;
         List<String> missing = new ArrayList<>();
         for (RegistryObject<Block> entry : TheDeepVoidModBlocks.REGISTRY.getEntries()) {
@@ -143,16 +310,17 @@ public final class TdvBugFixGameTests {
                 missing.add(entry.getId().toString());
             }
         }
-        helper.assertTrue(total == 473, "期望注册方块数为 473，实际为 " + total);
+        int expected = TdvBugFixHelper.has1996Content() ? 470 : 473;
+        helper.assertTrue(total == expected, "注册方块数量不符：" + total + " / " + expected);
         helper.assertTrue(missing.isEmpty(), "仍有 " + missing.size() + " 个方块返回 MapColor.NONE：" + missing);
         helper.succeed();
     }
 
     /**
-     * 3. 遍历全部 190 个注册实体，校验追踪半径收敛至 [4, 10] 区块且关键 MobCategory 修正到位。
+     * 3. 遍历各版本全部注册实体，校验追踪半径收敛至 [4, 10] 区块且关键 MobCategory 修正到位。
      */
     @GameTest(template = "empty", timeoutTicks = 40)
-    public static void verifyAll190EntityTrackingAndCategories(GameTestHelper helper) {
+    public static void verifyAllEntityTrackingAndCategories(GameTestHelper helper) {
         int total = 0;
         List<String> outOfRange = new ArrayList<>();
         for (RegistryObject<EntityType<?>> entry : TheDeepVoidModEntities.REGISTRY.getEntries()) {
@@ -162,7 +330,8 @@ public final class TdvBugFixGameTests {
                 outOfRange.add(entry.getId() + "=" + range);
             }
         }
-        helper.assertTrue(total == 190, "期望注册实体数为 190，实际为 " + total);
+        int expected = TdvBugFixHelper.has1996Content() ? 192 : 190;
+        helper.assertTrue(total == expected, "注册实体数量不符：" + total + " / " + expected);
         helper.assertTrue(outOfRange.isEmpty(), "存在追踪半径不在 [4, 10] 区块内的实体：" + outOfRange);
 
         helper.assertTrue(TheDeepVoidModEntities.LIGHT.get().getCategory() == MobCategory.MISC,
@@ -177,7 +346,7 @@ public final class TdvBugFixGameTests {
     }
 
     /**
-     * 4. 校验 6 个高阶矿石/金属块标准挖掘等级标签、无碰撞方块、红门透光、WatcherOnBlock 安全信号及全部 14 个方块实体加固。
+     * 4. 校验 6 个高阶矿石/金属块标准挖掘等级标签、无碰撞方块、红门透光、WatcherOnBlock 安全信号及全部方块实体加固。
      */
     @GameTest(template = "empty", timeoutTicks = 40)
     public static void verifyBlocksToolsAndBlockEntities(GameTestHelper helper) {
@@ -239,33 +408,37 @@ public final class TdvBugFixGameTests {
                 .getSignal(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, Direction.NORTH);
         helper.assertTrue(watcherSignal >= 0, "WatcherOnBlock#getSignal 返回了异常信号值：" + watcherSignal);
 
-        // 4.5 校验全部 14 个方块实体的 getSlotsForFace 数组复用以及石棺伪容器漏斗阻断
-        Map<BlockEntityType<?>, Block> all14BlockEntities = new LinkedHashMap<>();
-        all14BlockEntities.put(TheDeepVoidModBlockEntities.GLUTTON_BLOCK.get(), TheDeepVoidModBlocks.GLUTTON_BLOCK.get());
-        all14BlockEntities.put(TheDeepVoidModBlockEntities.DEEPSLATE_SARCOPHAGUS.get(), TheDeepVoidModBlocks.DEEPSLATE_SARCOPHAGUS.get());
-        all14BlockEntities.put(TheDeepVoidModBlockEntities.DEEPSLATE_SARCOPHAGUS_BLOCK.get(), TheDeepVoidModBlocks.DEEPSLATE_SARCOPHAGUS_BLOCK.get());
-        all14BlockEntities.put(TheDeepVoidModBlockEntities.BONE_CRAWLER_EGG.get(), TheDeepVoidModBlocks.BONE_CRAWLER_EGG.get());
-        all14BlockEntities.put(TheDeepVoidModBlockEntities.VOIDRIUM_GLASS.get(), TheDeepVoidModBlocks.VOIDRIUM_GLASS.get());
-        all14BlockEntities.put(TheDeepVoidModBlockEntities.SOUL_ORB_PILLAR.get(), TheDeepVoidModBlocks.SOUL_ORB_PILLAR.get());
-        all14BlockEntities.put(TheDeepVoidModBlockEntities.SOUL_FORGE.get(), TheDeepVoidModBlocks.SOUL_FORGE.get());
-        all14BlockEntities.put(TheDeepVoidModBlockEntities.ANCIENT_POT_BLOCK.get(), TheDeepVoidModBlocks.ANCIENT_POT_BLOCK.get());
-        all14BlockEntities.put(TheDeepVoidModBlockEntities.WATCHER_ON.get(), TheDeepVoidModBlocks.WATCHER_ON.get());
-        all14BlockEntities.put(TheDeepVoidModBlockEntities.ANCIENT_DEEPSLATE_SAW_TRAP.get(), TheDeepVoidModBlocks.ANCIENT_DEEPSLATE_SAW_TRAP.get());
-        all14BlockEntities.put(TheDeepVoidModBlockEntities.VOIDRIUM_SAW_TRAP.get(), TheDeepVoidModBlocks.VOIDRIUM_SAW_TRAP.get());
-        all14BlockEntities.put(TheDeepVoidModBlockEntities.ANCIENT_DEEPSLATE_DART_TRAP.get(), TheDeepVoidModBlocks.ANCIENT_DEEPSLATE_DART_TRAP.get());
-        all14BlockEntities.put(TheDeepVoidModBlockEntities.INFESTED_BONE_CRAWLER_EGG.get(), TheDeepVoidModBlocks.INFESTED_BONE_CRAWLER_EGG.get());
-        all14BlockEntities.put(TheDeepVoidModBlockEntities.DUNGEON_DARK_STEEL_BARS_ACTIVE.get(), TheDeepVoidModBlocks.DUNGEON_DARK_STEEL_BARS_ACTIVE.get());
-
-        helper.assertTrue(TheDeepVoidModBlockEntities.REGISTRY.getEntries().size() == 14,
-                "期望方块实体类型为 14，实际为 " + TheDeepVoidModBlockEntities.REGISTRY.getEntries().size());
-
-        for (Map.Entry<BlockEntityType<?>, Block> pair : all14BlockEntities.entrySet()) {
+        // 4.5 逐项核对方块实体注册与对应方块，新版增加两种鱼笼并删除深坑铁栏。
+        int expected = TdvBugFixHelper.has1996Content() ? 15 : 14;
+        helper.assertTrue(TheDeepVoidModBlockEntities.REGISTRY.getEntries().size() == expected,
+                "方块实体类型数量不符：" + TheDeepVoidModBlockEntities.REGISTRY.getEntries().size());
+        Map<BlockEntityType<?>, Block> storageBlocks = new LinkedHashMap<>();
+        for (var entry : TheDeepVoidModBlockEntities.REGISTRY.getEntries()) {
+            Block block = ForgeRegistries.BLOCKS.getValue(entry.getId());
+            helper.assertTrue(block != null && entry.get().isValid(block.defaultBlockState()), "没有匹配方块：" + entry.getId());
+            storageBlocks.put(entry.get(), block);
+        }
+        for (Map.Entry<BlockEntityType<?>, Block> pair : storageBlocks.entrySet()) {
             BlockEntity be = pair.getKey().create(absPos, pair.getValue().defaultBlockState());
             helper.assertTrue(be != null, "无法实例化方块实体：" + pair.getValue());
             if (be instanceof WorldlyContainer wc) {
                 int[] first = wc.getSlotsForFace(Direction.DOWN);
                 int[] second = wc.getSlotsForFace(Direction.DOWN);
                 helper.assertTrue(first == second, "方块实体 getSlotsForFace 未缓存复用数组：" + be.getClass().getSimpleName());
+                var side = be.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.DOWN);
+                var direct = be.getCapability(ForgeCapabilities.ITEM_HANDLER, null);
+                if (first.length > 0) {
+                    helper.assertTrue(first.length == wc.getContainerSize() && side.isPresent() && direct.isPresent(), "存取能力缺失");
+                    be.onChunkUnloaded();
+                    helper.assertTrue(!side.isPresent() && !direct.isPresent(), "卸载后仍有有效的物品能力");
+                    be.reviveCaps();
+                    var restored = be.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.DOWN);
+                    helper.assertTrue(restored.isPresent() && restored != side, "侧面能力未恢复");
+                    be.setRemoved();
+                    be.clearRemoved();
+                    helper.assertTrue(!restored.isPresent() && be.getCapability(ForgeCapabilities.ITEM_HANDLER, null).isPresent()
+                            && be.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.UP).isPresent(), "重新挂载时未恢复容器");
+                }
             }
             if (be instanceof DeepslateSarcophagusBlockEntity || be instanceof DeepslateSarcophagusBlockBlockEntity) {
                 helper.assertTrue(!be.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.DOWN).isPresent(),
@@ -359,7 +532,7 @@ public final class TdvBugFixGameTests {
     }
 
     /**
-     * 6. 校验 4 个 /kill 免疫实体修复、Better Combat JSON 严格解析、48 张战利品表、13 个结构 NBT、进度空守卫与 workQueue 加固。
+     * 6. 校验 4 个 /kill 免疫实体修复、Better Combat JSON 严格解析、48 张战利品表、当前版本的结构 NBT、进度空守卫与 workQueue 加固。
      */
     @GameTest(template = "empty", timeoutTicks = 60)
     public static void verifyUnkillableEntitiesAdvancementsAndDatapacks(GameTestHelper helper) {
@@ -429,6 +602,10 @@ public final class TdvBugFixGameTests {
                 String content = new String(in.readAllBytes(), StandardCharsets.UTF_8);
                 helper.assertTrue(content.contains("looting_enchant"),
                         "实体战利品表未包含 looting_enchant 函数：" + fileId);
+                if (tableName.equals("executioner")) {
+                    helper.assertTrue(content.contains("the_deep_void:empty_rune") == TdvBugFixHelper.has1996Content(),
+                            "处刑者掉落表与当前原作版本不匹配");
+                }
                 try (JsonReader jr = new JsonReader(new StringReader(content))) {
                     jr.setLenient(false);
                     JsonParser.parseReader(jr);
@@ -441,6 +618,11 @@ public final class TdvBugFixGameTests {
 
         // 6.4 验证全部 13 个清洗后的活跃结构 NBT 均可正常加载
         for (String structName : CLEANED_ACTIVE_STRUCTURES) {
+            if (TdvBugFixHelper.has1996Content() && structName.equals("hivemind_chamber")) {
+                helper.assertTrue(server.getResourceManager().getResource(new ResourceLocation(
+                        "the_deep_void", "structures/hivemind_chamber.nbt")).isEmpty(), "补丁不应恢复已删除的旧结构");
+                continue;
+            }
             ResourceLocation structId = new ResourceLocation("the_deep_void", structName);
             helper.assertTrue(server.getStructureManager().get(structId).isPresent(),
                     "清洗后的活跃结构 NBT 加载失败：" + structId);
@@ -543,18 +725,25 @@ public final class TdvBugFixGameTests {
     }
 
     /**
-     * 8. 校验 MCR-61：全部 4 个自定义容器菜单的 moveItemStackTo 在堆叠合并分支均向 Slot#mayPlace 传入待移入栈 incomingStack，
+     * 8. 校验 MCR-61：全部有存储槽的自定义容器菜单的 moveItemStackTo 在堆叠合并分支均向 Slot#mayPlace 传入待移入栈 incomingStack，
      * 不再误传槽内已有物品栈或 ItemStack.EMPTY。
      */
     @GameTest(template = "empty", timeoutTicks = 40)
     public static void verifyContainerMoveItemStackToMayPlaceArg(GameTestHelper helper) {
         Player player = helper.makeMockSurvivalPlayer();
-        List<AbstractContainerMenu> menus = List.of(
+        List<AbstractContainerMenu> menus = new ArrayList<>(List.of(
                 new NecrosedSkinBackpackGUIMenu(0, player.getInventory(), null),
                 new SoulForgeGUIMenu(0, player.getInventory(), null),
                 new UndertakerTradeGuiMenu(0, player.getInventory(), null),
                 new VoidBagGuiMenu(0, player.getInventory(), null)
-        );
+        ));
+        if (TdvBugFixHelper.has1996Content()) {
+            for (String path : List.of("fish_trap", "fish_trap_bone")) {
+                var type = ForgeRegistries.MENU_TYPES.getValue(new ResourceLocation("the_deep_void", path));
+                helper.assertTrue(type != null, "未注册鱼笼菜单：" + path);
+                menus.add(type.create(0, player.getInventory(), null));
+            }
+        }
 
         for (AbstractContainerMenu menu : menus) {
             String menuName = menu.getClass().getSimpleName();

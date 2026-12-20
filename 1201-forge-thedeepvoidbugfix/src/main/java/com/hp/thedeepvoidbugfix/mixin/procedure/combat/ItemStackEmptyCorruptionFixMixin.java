@@ -1,6 +1,7 @@
 package com.hp.thedeepvoidbugfix.mixin.procedure.combat;
 
 import com.hp.thedeepvoidbugfix.config.TdvBugFixConfig;
+import com.hp.thedeepvoidbugfix.helper.TdvBugFixHelper;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -102,6 +103,8 @@ public final class ItemStackEmptyCorruptionFixMixin {
                 GluttonBlockHopperItemEnterProcedure.execute(world, x, y, z, "/loot spawn ~ ~ ~ loot the_deep_void:blocks/glutton_end");
             } else if (stack.is(ItemTags.create(new ResourceLocation("the_deep_void:glutton_givexp")))) {
                 GluttonBlockHopperItemEnterProcedure.execute(world, x, y, z, "bossLoot");
+            } else if (TdvBugFixHelper.has1996Content() && stack.is(ItemTags.create(new ResourceLocation("the_deep_void:glutton_pearl")))) {
+                GluttonBlockHopperItemEnterProcedure.execute(world, x, y, z, "/loot spawn ~ ~ ~ loot the_deep_void:blocks/glutton_pearl");
             } else {
                 if (world instanceof Level level) {
                     SoundEvent sound = ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("entity.fox.aggro"));
@@ -112,7 +115,9 @@ public final class ItemStackEmptyCorruptionFixMixin {
                 if (world instanceof ServerLevel serverLevel) {
                     ItemEntity drop = new ItemEntity(serverLevel, x + 0.5, y + 1.0, z + 0.5, stack.copy());
                     drop.setPickUpDelay(10);
-                    serverLevel.addFreshEntity(drop);
+                    if (!serverLevel.addFreshEntity(drop)) {
+                        return;
+                    }
                 }
                 // 直接清空为不可变 ItemStack.EMPTY，严禁对空栈调用 setCount(1)
                 be.getCapability(ForgeCapabilities.ITEM_HANDLER, null).ifPresent(h -> {

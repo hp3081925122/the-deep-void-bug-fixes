@@ -1,5 +1,6 @@
 package com.hp.thedeepvoidbugfix.mixin.client;
 
+import org.spongepowered.asm.mixin.Pseudo;
 import com.hp.thedeepvoidbugfix.config.TdvBugFixConfig;
 import net.minecraft.world.item.ItemStack;
 import net.sombrius.thedeepvoid.entity.AcidSpitEntity;
@@ -62,9 +63,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * 覆盖全部 54 个 AbstractArrow 弹射物类的客户端 getItem()，返回副本防止静态 PROJECTILE_ITEM 单例被渲染器损坏（MCR-18/MCR-44）。
+ * 覆盖两版的 AbstractArrow 弹射物类的客户端 getItem()，返回副本防止静态 PROJECTILE_ITEM 单例被渲染器损坏（MCR-18/MCR-44）。
  */
-@Mixin({
+@Pseudo
+@Mixin(value = {
         AcidSpitEntity.class,
         AmbrosiaSpitEntity.class,
         BarbedArrowEntity.class,
@@ -119,7 +121,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
         VoidPelletEntity.class,
         VoidriumFlareShotEntity.class,
         XpFlareShotEntity.class
-})
+}, targets = "net.sombrius.thedeepvoid.entity.VoidSpitEntity")
 public abstract class ProjectileClientItemCopyMixin {
 
     @Inject(method = "getItem", at = @At("RETURN"), cancellable = true)

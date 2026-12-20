@@ -24,6 +24,7 @@ import net.sombrius.thedeepvoid.init.TheDeepVoidModEntities;
 import net.sombrius.thedeepvoid.init.TheDeepVoidModParticleTypes;
 import net.sombrius.thedeepvoid.procedures.DungeonDarkSteelBarsActiveOnTickUpdateProcedure;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -34,6 +35,7 @@ import java.util.List;
  * 修复 DungeonDarkSteelBarsActiveOnTickUpdateProcedure 的 MCR-54 动态随机循环边界、
  * 15 次重复 25 格玩家扫描排序、MCR-03 checkGamemode 与创造/旁观玩家提前消耗刷怪计数的问题。
  */
+@Pseudo
 @Mixin(DungeonDarkSteelBarsActiveOnTickUpdateProcedure.class)
 public abstract class DungeonDarkSteelBarsMcr54FixMixin {
 

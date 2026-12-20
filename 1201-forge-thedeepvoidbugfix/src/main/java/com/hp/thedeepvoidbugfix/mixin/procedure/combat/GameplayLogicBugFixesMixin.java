@@ -2,6 +2,7 @@ package com.hp.thedeepvoidbugfix.mixin.procedure.combat;
 
 import com.hp.thedeepvoidbugfix.config.TdvBugFixConfig;
 import com.hp.thedeepvoidbugfix.helper.TdvBugFixHelper;
+import java.util.function.Predicate;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
@@ -42,6 +43,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.entity.player.ItemFishedEvent;
 import net.minecraftforge.eventbus.api.Event;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.sombrius.thedeepvoid.TheDeepVoidMod;
@@ -73,6 +75,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import javax.annotation.Nullable;
@@ -130,7 +133,8 @@ public final class GameplayLogicBugFixesMixin {
                 living.setHealth(Math.min(living.getMaxHealth(), living.getHealth() + boosted));
             }
 
-            if (living.hasEffect(TheDeepVoidModMobEffects.DEBILITATED.get())
+            MobEffect debilitated = TdvBugFixHelper.legacyDebilitated();
+            if (debilitated != null && living.hasEffect(debilitated)
                     && Math.random() < 0.4
                     && event != null
                     && event.isCancelable()) {
@@ -253,7 +257,8 @@ public final class GameplayLogicBugFixesMixin {
                 double z,
                 Entity entity,
                 CallbackInfo ci) {
-            if (!TdvBugFixConfig.isCombatEffectsAndProceduresEnabled()) {
+            // 新版使用独立的各群系掉落过程，不能再用旧版三类战利品表覆盖。
+            if (!TdvBugFixConfig.isCombatEffectsAndProceduresEnabled() || TdvBugFixHelper.has1996Content()) {
                 return;
             }
             ci.cancel();
@@ -264,23 +269,16 @@ public final class GameplayLogicBugFixesMixin {
                 event.setCanceled(true);
             }
 
-            Vec3 center = new Vec3(x, y, z);
-            double rodX = x;
-            double rodY = y;
-            double rodZ = z;
-            List<FishingHook> hooks = world.getEntitiesOfClass(FishingHook.class, new AABB(center, center).inflate(20.0), h -> true);
-            hooks.sort(Comparator.comparingDouble(h -> h.distanceToSqr(center)));
-            for (FishingHook hook : hooks) {
-                if (hook.getOwner() == entity || hooks.size() == 1) {
-                    rodX = hook.getX();
-                    rodY = hook.getY();
-                    rodZ = hook.getZ();
-                    entity.getPersistentData().putDouble("rottenRodX", rodX);
-                    entity.getPersistentData().putDouble("rottenRodY", rodY);
-                    entity.getPersistentData().putDouble("rottenRodZ", rodZ);
-                    break;
-                }
+            FishingHook hook = tdvbugfix$ownedHook(event, world, entity, x, y, z);
+            if (hook == null) {
+                return;
             }
+            double rodX = hook.getX();
+            double rodY = hook.getY();
+            double rodZ = hook.getZ();
+            entity.getPersistentData().putDouble("rottenRodX", rodX);
+            entity.getPersistentData().putDouble("rottenRodY", rodY);
+            entity.getPersistentData().putDouble("rottenRodZ", rodZ);
 
             ItemStack main = entity instanceof LivingEntity lv ? lv.getMainHandItem() : ItemStack.EMPTY;
             // 修复全部整数除法，改为浮点除法使附魔与药水概率真正生效
@@ -350,6 +348,31 @@ public final class GameplayLogicBugFixesMixin {
                         (entity.getZ() - caught.getZ()) * 0.15
                 ));
             }
+        }
+
+        // 只替换第一次寻找浮漂的查询，保留随后收取附近掉落物的查询。
+        @Redirect(method = "execute(Lnet/minecraftforge/eventbus/api/Event;Lnet/minecraft/world/level/LevelAccessor;DDDLnet/minecraft/world/entity/Entity;)V",
+                at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/LevelAccessor;getEntitiesOfClass(Ljava/lang/Class;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;)Ljava/util/List;", ordinal = 0, remap = true),
+                remap = false)
+        private static List<Entity> tdvbugfix$selectOwnHook(LevelAccessor level, Class<Entity> type, AABB box,
+                Predicate<Entity> filter, @Nullable Event event, LevelAccessor world, double x, double y, double z, Entity entity) {
+            if (!TdvBugFixConfig.isCombatEffectsAndProceduresEnabled()) {
+                return level.getEntitiesOfClass(type, box, filter);
+            }
+            FishingHook hook = tdvbugfix$ownedHook(event, world, entity, x, y, z);
+            return hook == null ? List.of() : List.of(hook);
+        }
+
+        @Unique
+        private static FishingHook tdvbugfix$ownedHook(@Nullable Event event, LevelAccessor world, Entity owner,
+                                                       double x, double y, double z) {
+            if (event instanceof ItemFishedEvent catchEvent) {
+                FishingHook hook = catchEvent.getHookEntity();
+                return hook.getOwner() == owner ? hook : null;
+            }
+            Vec3 center = new Vec3(x, y, z);
+            return world.getEntitiesOfClass(FishingHook.class, new AABB(center, center).inflate(20.0), h -> h.getOwner() == owner)
+                    .stream().min(Comparator.comparingDouble(h -> h.distanceToSqr(center))).orElse(null);
         }
 
         @Unique

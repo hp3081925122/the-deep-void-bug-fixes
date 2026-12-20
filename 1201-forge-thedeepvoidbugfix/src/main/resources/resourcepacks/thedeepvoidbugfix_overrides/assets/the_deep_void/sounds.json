@@ -48,5 +48,95 @@
         "stream": true
       }
     ]
+  },
+  "nightmare_whispers": {
+    "replace": true,
+    "subtitle": "subtitles.nightmare_whispers",
+    "sounds": [
+      {
+        "name": "the_deep_void:nightmare_whispers",
+        "stream": true
+      }
+    ]
+  },
+  "deep_rumble": {
+    "replace": true,
+    "subtitle": "subtitles.deep_rumble",
+    "sounds": [
+      {
+        "name": "the_deep_void:deep_rumble",
+        "stream": true
+      }
+    ]
+  },
+  "distant_monster": {
+    "replace": true,
+    "subtitle": "subtitles.distant_monster",
+    "sounds": [
+      {
+        "name": "the_deep_void:distant_growling",
+        "stream": true
+      }
+    ]
+  },
+  "whisper_forest_loop": {
+    "replace": true,
+    "subtitle": "subtitles.whisper_forest_loop",
+    "sounds": [
+      {
+        "name": "the_deep_void:whisper_forest_loop",
+        "stream": true
+      }
+    ]
+  },
+  "drifting_monoliths_ambient": {
+    "replace": true,
+    "subtitle": "subtitles.drifting_monoliths_ambient",
+    "sounds": [
+      {
+        "name": "the_deep_void:drifting_monolith_ambient",
+        "stream": true
+      }
+    ]
+  },
+  "bone_dunes_loop": {
+    "replace": true,
+    "subtitle": "subtitles.bone_dunes_loop",
+    "sounds": [
+      {
+        "name": "the_deep_void:bone_dunes_loop",
+        "stream": true
+      }
+    ]
+  },
+  "bone_dunes_windy_loop": {
+    "replace": true,
+    "subtitle": "subtitles.bone_dunes_windy_loop",
+    "sounds": [
+      {
+        "name": "the_deep_void:bone_dunes_windy_loop",
+        "stream": true
+      }
+    ]
+  },
+  "doomsday": {
+    "replace": true,
+    "subtitle": "subtitles.doomsday",
+    "sounds": [
+      {
+        "name": "the_deep_void:soulseeker_doomsday",
+        "stream": true
+      }
+    ]
+  },
+  "bone_dunes_volcanic": {
+    "replace": true,
+    "subtitle": "subtitles.bone_dunes_volcanic",
+    "sounds": [
+      {
+        "name": "the_deep_void:bone_dunes_volcanic_loop_new",
+        "stream": true
+      }
+    ]
   }
 }

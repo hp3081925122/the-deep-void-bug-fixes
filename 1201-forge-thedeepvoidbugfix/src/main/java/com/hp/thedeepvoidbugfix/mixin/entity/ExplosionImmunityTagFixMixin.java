@@ -41,17 +41,19 @@ import net.sombrius.thedeepvoid.entity.WatcherBlockadeEntity;
 import net.sombrius.thedeepvoid.entity.WatcherTeethEntity;
 import net.sombrius.thedeepvoid.entity.WatchingStalkerEntity;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 /**
- * 修复 MCR-60：1.20.1 MCreator 为 34 个爆炸免疫实体生成的 hurt() 仅判断 DamageTypes.EXPLOSION，
+ * 修复 MCR-60：1.20.1 MCreator 为 爆炸免疫实体生成的 hurt() 仅判断 DamageTypes.EXPLOSION，
  * 漏判了苦力怕、点燃 TNT、末影水晶与恶魂火球等实体归属爆炸使用的 DamageTypes.PLAYER_EXPLOSION，
  * 导致所有带归属实体的爆炸击穿爆炸免疫。
- * 本 Mixin 将上述 34 个实体 hurt() 中的 DamageTypes.EXPLOSION 判定扩展为标准标签 DamageTypeTags.IS_EXPLOSION，
+ * 本 Mixin 将上述实体 hurt() 中的 DamageTypes.EXPLOSION 判定扩展为标准标签 DamageTypeTags.IS_EXPLOSION，
  * 同时显式放行 DamageTypeTags.BYPASSES_INVULNERABILITY，确保 /kill 与虚空伤害不受影响。
  */
-@Mixin({
+@Pseudo
+@Mixin(value = {
         ApostleCloneEntity.class,
         BogWalkerEntity.class,
         BoneBlockadeEntity.class,
@@ -86,6 +88,8 @@ import org.spongepowered.asm.mixin.injection.Redirect;
         WatcherBlockadeEntity.class,
         WatcherTeethEntity.class,
         WatchingStalkerEntity.class
+}, targets = {
+        "net.sombrius.thedeepvoid.entity.RippleEntity"
 })
 public abstract class ExplosionImmunityTagFixMixin {
     @Redirect(

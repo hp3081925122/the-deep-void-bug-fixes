@@ -42,6 +42,7 @@ import net.sombrius.thedeepvoid.procedures.ReturnPortalEntityCollidesInTheBlockP
 import net.sombrius.thedeepvoid.procedures.VoidMirrorRightclickedProcedure;
 import net.sombrius.thedeepvoid.procedures.VoidPendantPlayerFinishesUsingItemProcedure;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -254,9 +255,10 @@ public final class DimensionTransferFixMixin {
                 }
             }
 
-            if (living.hasEffect(TheDeepVoidModMobEffects.DEBILITATED.get())) {
-                living.removeEffect(TheDeepVoidModMobEffects.DEBILITATED.get());
-                living.addEffect(new MobEffectInstance(TheDeepVoidModMobEffects.DEBILITATED.get(), Integer.MAX_VALUE, 0, true, true));
+            var debilitated = TdvBugFixHelper.legacyDebilitated();
+            if (debilitated != null && living.hasEffect(debilitated)) {
+                living.removeEffect(debilitated);
+                living.addEffect(new MobEffectInstance(debilitated, Integer.MAX_VALUE, 0, true, true));
             }
         }
     }
@@ -362,6 +364,7 @@ public final class DimensionTransferFixMixin {
         }
     }
 
+    @Pseudo
     @Mixin(ReturnPortalEntityCollidesInTheBlockProcedure.class)
     public static abstract class ReturnPortalCollideMixin {
 

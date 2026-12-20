@@ -12,6 +12,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
@@ -243,7 +244,10 @@ public final class StrictNbtAndDupeFixesMixin {
                 if (roll > 0 && TdvBugFixHelper.consumeItemIgnoreNbt(victimPlayer, coinItem, roll)) {
                     stolen = roll;
                 }
-            } else if (victim instanceof PrisonGuardEntity || victim instanceof GaolerEntity || victim instanceof ManiacEntity) {
+            } else if (TdvBugFixHelper.has1996Content()
+                    ? ((Player) attacker).getAttackStrengthScale(0.0F) >= 0.848
+                        && victim.getType().is(TagKey.create(Registries.ENTITY_TYPE, new ResourceLocation("the_deep_void:drops_coins_from_shank")))
+                    : victim instanceof PrisonGuardEntity || victim instanceof GaolerEntity || victim instanceof ManiacEntity) {
                 stolen = Mth.nextInt(world.getRandom(), 0, 2);
             }
 

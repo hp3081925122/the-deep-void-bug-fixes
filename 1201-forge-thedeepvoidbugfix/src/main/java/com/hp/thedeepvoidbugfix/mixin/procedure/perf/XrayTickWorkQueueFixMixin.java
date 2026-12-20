@@ -1,6 +1,7 @@
 package com.hp.thedeepvoidbugfix.mixin.procedure.perf;
 
 import com.hp.thedeepvoidbugfix.config.TdvBugFixConfig;
+import com.hp.thedeepvoidbugfix.helper.TdvBugFixHelper;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
@@ -56,13 +57,14 @@ public abstract class XrayTickWorkQueueFixMixin {
         }
 
         // 用实体自身 tickCount 控制 200 tick 生命周期，彻底消除每 tick 向 workQueue 塞销毁闭包
-        if (entity.tickCount >= 200) {
+        int lifetime = TdvBugFixHelper.has1996Content() ? 600 : 200;
+        if (entity.tickCount >= lifetime) {
             entity.discard();
             return;
         }
 
         if (entity instanceof LivingEntity living && !living.hasEffect(MobEffects.GLOWING)) {
-            living.addEffect(new MobEffectInstance(MobEffects.GLOWING, 240, 0, false, false));
+            living.addEffect(new MobEffectInstance(MobEffects.GLOWING, lifetime + 40, 0, false, false));
         }
 
         // 补齐 c:ores 判断，避免 VoidriumFlare 标记的 c:ores 矿石下一 tick 立刻自毁

@@ -10,6 +10,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.sombrius.thedeepvoid.procedures.DebilitatedEffectStartedappliedProcedure;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -21,6 +22,7 @@ import java.util.UUID;
  * 修复 MCR-26 与热路径分配：DebilitatedEffectStartedappliedProcedure 判空 getAttribute(...)，
  * 使用静态 UUID 零分配检测修饰符，仅服务端调整饱食度并钳位饱和度防止负数。
  */
+@Pseudo
 @Mixin(value = DebilitatedEffectStartedappliedProcedure.class, remap = false)
 public abstract class DebilitatedStartedMixin {
 

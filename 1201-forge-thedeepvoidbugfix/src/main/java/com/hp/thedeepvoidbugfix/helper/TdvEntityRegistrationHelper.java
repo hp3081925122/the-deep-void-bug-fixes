@@ -15,6 +15,12 @@ public final class TdvEntityRegistrationHelper {
     private static final Map<String, MobCategory> CATEGORY_OVERRIDES = new HashMap<>(96);
 
     static {
+        // 1.99.6 新增的四个实体沿用同类的追踪距离，涟漪是水面特效。
+        putTracking(10, "first_weaver");
+        putTracking(8, "chest_mimic");
+        putTracking(6, "ripple", "void_spit");
+        putCategory(MobCategory.MISC, "ripple");
+
         // 10 区块追踪半径（18 个）：Boss、迷你 Boss、大型远距追踪怪与神庙远景唤醒体
         putTracking(10,
                 "amalgam", "apostle_boss", "everhunger", "executioner", "false_hydra",

@@ -24,6 +24,7 @@ repositories {
              'E:/模组/自用工具源码+产物/Minecraft Self MCP/Minecraft Self MCP-1.20.1-Forge/build/libs'
         content {
             includeGroup 'local'
+            includeGroup 'local.runtime'
         }
     }
     maven {
@@ -88,7 +89,14 @@ dependencies {
     minecraft "net.minecraftforge:forge:${project.minecraft_version}-${project.forge_version}"
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
 
-    implementation fg.deobf("local:the_deep_void:1.99.5")
+    // 保持旧版为编译基线，可在测试时切换实际加载的原作。
+    if (project.hasProperty('tdvRuntime')) {
+        // ForgeGradle 会将同组同名的反混淆依赖合并，测试用原作必须使用独立坐标。
+        compileOnly fg.deobf("local:the_deep_void:1.99.5")
+        runtimeOnly fg.deobf("local.runtime:the_deep_void:${project.tdvRuntime}")
+    } else {
+        implementation fg.deobf("local:the_deep_void:1.99.5")
+    }
     implementation fg.deobf("curse.maven:geckolib-388172:7553267")
     implementation fg.deobf("curse.maven:jei-238222:8778011")
 

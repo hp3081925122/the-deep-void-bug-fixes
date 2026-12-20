@@ -61,6 +61,7 @@ import net.sombrius.thedeepvoid.entity.VoidPelletEntity;
 import net.sombrius.thedeepvoid.entity.VoidriumFlareShotEntity;
 import net.sombrius.thedeepvoid.entity.XpFlareShotEntity;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
@@ -68,13 +69,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * 修复 MCR-18 与 MCR-19（通用端，覆盖全部 54 个 AbstractArrow 弹射物）：
+ * 修复 MCR-18 与 MCR-19（通用端，覆盖两版的 AbstractArrow 弹射物）：
  * 1. getPickupItem() 返回副本，杜绝静态 PROJECTILE_ITEM 单例数量归零污染；
  * 2. doPostHurtEffects() 保护箭头计数不低于 0，防止负数下溢；
  * 3. tick() 服务端禁用落地即毁弹射物的生存拾取（阻断 13 种真实物品弹射物卡网/盾反刷弹药），
  *    并施加可配置最大存活刻上限与无主无重力弹射物快速清理，彻底解决卡黏液网或无主永久滞空泄漏。
  */
-@Mixin({
+@Pseudo
+@Mixin(value = {
         AcidSpitEntity.class,
         AmbrosiaSpitEntity.class,
         BarbedArrowEntity.class,
@@ -129,6 +131,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
         VoidPelletEntity.class,
         VoidriumFlareShotEntity.class,
         XpFlareShotEntity.class
+}, targets = {
+        "net.sombrius.thedeepvoid.entity.VoidSpitEntity"
 })
 public abstract class AbstractArrowProjectilesFixMixin extends AbstractArrow {
     protected AbstractArrowProjectilesFixMixin(EntityType<? extends AbstractArrow> entityType, Level level) {
@@ -166,7 +170,7 @@ public abstract class AbstractArrowProjectilesFixMixin extends AbstractArrow {
         if (!TdvBugFixConfig.isEntitiesAndProjectilesEnabled() || this.level().isClientSide()) {
             return;
         }
-        // 全部 54 种弹射物均在落地时直接 discard，强制禁用生存拾取防止卡黏液网/盾反同 tick 刷弹药
+        // 两版的弹射物均在落地时直接 discard，强制禁用生存拾取防止卡黏液网/盾反同 tick 刷弹药
         if (this.pickup == AbstractArrow.Pickup.ALLOWED) {
             this.pickup = AbstractArrow.Pickup.DISALLOWED;
         }

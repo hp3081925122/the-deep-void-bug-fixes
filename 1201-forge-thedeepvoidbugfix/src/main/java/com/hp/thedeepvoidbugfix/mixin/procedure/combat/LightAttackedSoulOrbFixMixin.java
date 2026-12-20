@@ -46,9 +46,7 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * 修复灵魂织者 Boss 战灵魂球受击误删软锁（GitHub #21）：
- * 1. 放行无敌穿透伤害、忽略已取消事件与盾牌成功格挡；
- * 2. 将 8×8×8 范围误删全部 SoulOrbEntity 精准收窄为仅销毁当前骑乘/附着于受击玩家自身的那颗灵魂球。
+ * 织者战斗的攻击前置处理。灵魂球的破碎判定移至玩家实际扣血处。
  */
 @Mixin(LightAttackedProcedure.class)
 public abstract class LightAttackedSoulOrbFixMixin {
@@ -149,37 +147,6 @@ public abstract class LightAttackedSoulOrbFixMixin {
                 player.addEffect(new MobEffectInstance(TheDeepVoidModMobEffects.HEAVY.get(), 140, 0));
             }
         }
-
-        // 仅当玩家未成功举盾格挡且确实携带灵魂球时，销毁其自身携带的灵魂球
-        if (entity instanceof Player player) {
-            boolean blockedByShield = source != null && player.isDamageSourceBlocked(source);
-            if (blockedByShield) {
-                return;
-            }
-            String playerName = player.getDisplayName().getString();
-            Vec3 center = player.position();
-            List<SoulOrbEntity> orbs = world.getEntitiesOfClass(
-                    SoulOrbEntity.class,
-                    new AABB(center, center).inflate(4.0),
-                    orb -> orb.isAlive() && tdvbugfix$isOrbCarriedByPlayer(orb, player, playerName)
-            );
-            for (SoulOrbEntity orb : orbs) {
-                world.levelEvent(2001, BlockPos.containing(orb.getX(), orb.getY(), orb.getZ()), Block.getId(Blocks.BLUE_ICE.defaultBlockState()));
-                if (!orb.level().isClientSide()) {
-                    orb.discard();
-                }
-            }
-        }
-    }
-
-    @Unique
-    private static boolean tdvbugfix$isOrbCarriedByPlayer(SoulOrbEntity orb, Player player, String playerName) {
-        if (orb.getVehicle() == player) {
-            return true;
-        }
-        return orb.getPersistentData().getBoolean("deep_void:pickedUp")
-                && orb.getPersistentData().getString("deep_void:owner").equals(playerName)
-                && orb.distanceToSqr(player) <= 9.0;
     }
 
     @Unique

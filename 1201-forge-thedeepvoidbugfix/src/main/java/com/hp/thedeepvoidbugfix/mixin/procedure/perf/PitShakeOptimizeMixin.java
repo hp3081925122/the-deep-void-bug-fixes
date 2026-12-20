@@ -16,6 +16,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.sombrius.thedeepvoid.procedures.PitShakeOnEffectActiveTickProcedure;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -24,6 +25,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * 修复 PitShakeOnEffectActiveTickProcedure 每 tick 扫描 27x27x27=19683 格方块并在服务端空转 addParticle 的核弹热点（MCR-32/MCR-35）。
  */
+@Pseudo
 @Mixin(PitShakeOnEffectActiveTickProcedure.class)
 public abstract class PitShakeOptimizeMixin {
 

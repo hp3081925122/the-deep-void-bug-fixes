@@ -891,6 +891,7 @@ public final class EntityNpeAndNanFixesMixin {
                         PerilBulletEntity bullet = new PerilBulletEntity(TheDeepVoidModEntities.PERIL_BULLET.get(), level);
                         bullet.setOwner(user);
                         bullet.setBaseDamage(DeepVoidConfigConfiguration.PERIL.get()
+                                * TdvBugFixHelper.firstShotMultiplier(itemstack, shot, 6)
                                 * (1.0 + tag.getDouble("adrenaline") * DeepVoidConfigConfiguration.PERILDAMAGEMULTIPLIER.get()));
                         bullet.setKnockback(0);
                         bullet.setSilent(true);

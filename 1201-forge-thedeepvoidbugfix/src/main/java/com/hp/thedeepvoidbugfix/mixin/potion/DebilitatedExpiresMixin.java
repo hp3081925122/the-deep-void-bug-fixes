@@ -8,6 +8,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.sombrius.thedeepvoid.procedures.DebilitatedEffectExpiresProcedure;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -18,6 +19,7 @@ import java.util.UUID;
 /**
  * 修复 MCR-26：DebilitatedEffectExpiresProcedure 移除修饰符前判空 getAttribute(...)。
  */
+@Pseudo
 @Mixin(value = DebilitatedEffectExpiresProcedure.class, remap = false)
 public abstract class DebilitatedExpiresMixin {
 

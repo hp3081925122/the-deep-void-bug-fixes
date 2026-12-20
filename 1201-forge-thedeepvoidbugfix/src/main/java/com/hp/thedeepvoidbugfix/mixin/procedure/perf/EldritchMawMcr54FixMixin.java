@@ -1,6 +1,7 @@
 package com.hp.thedeepvoidbugfix.mixin.procedure.perf;
 
 import com.hp.thedeepvoidbugfix.config.TdvBugFixConfig;
+import com.hp.thedeepvoidbugfix.helper.TdvBugFixHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -85,7 +86,7 @@ public abstract class EldritchMawMcr54FixMixin {
             CompoundTag tag = itemstack.getOrCreateTag();
             tag.putDouble("shot", shots - 1.0);
             if (entity instanceof Player player) {
-                player.getCooldowns().addCooldown(itemstack.getItem(), hasMarksman ? 45 : 25);
+                player.getCooldowns().addCooldown(itemstack.getItem(), hasMarksman && !TdvBugFixHelper.has1996Content() ? 45 : 25);
             }
             if (itemstack.getItem() instanceof EldritchMawItem) {
                 tag.putString("geckoAnim", "animation.eldritchMouth_shoot");
@@ -100,7 +101,8 @@ public abstract class EldritchMawMcr54FixMixin {
 
             if (world instanceof ServerLevel serverLevel) {
                 RandomSource random = serverLevel.getRandom();
-                float baseDmg = DeepVoidConfigConfiguration.ELDRITCHMAW.get().floatValue();
+                float baseDmg = (float) (DeepVoidConfigConfiguration.ELDRITCHMAW.get()
+                        * TdvBugFixHelper.firstShotMultiplier(itemstack, shots, 12));
                 for (int i = 0; i < 5; i++) {
                     tdvbugfix$fireVoidPellet(serverLevel, entity, baseDmg, 14.0F);
                 }

@@ -1,6 +1,7 @@
 package com.hp.thedeepvoidbugfix.mixin.core;
 
 import com.hp.thedeepvoidbugfix.config.TdvBugFixConfig;
+import com.hp.thedeepvoidbugfix.helper.TdvBugFixHelper;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.sombrius.thedeepvoid.enchantment.AkimboEnchantment;
@@ -41,6 +42,11 @@ public abstract class EnchantmentCompatibilityMixin {
         Object self = this;
         if (self == other) {
             cir.setReturnValue(false);
+            return;
+        }
+        // 新版增加三种互斥附魔，由原作按完整的互斥表判断。
+        if (TdvBugFixHelper.has1996Content() && (self instanceof AkimboEnchantment
+                || self instanceof MarksmanEnchantment || self instanceof PointBlankEnchantment)) {
             return;
         }
         if (self instanceof AkimboEnchantment) {

@@ -1,6 +1,7 @@
 package com.hp.thedeepvoidbugfix.mixin.procedure.perf;
 
 import com.hp.thedeepvoidbugfix.config.TdvBugFixConfig;
+import com.hp.thedeepvoidbugfix.helper.TdvBugFixHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -56,7 +57,8 @@ public abstract class EyekinSaddleOptimizeMixin {
             return;
         }
 
-        boolean summoned = itemstack.hasTag() && itemstack.getTag().getBoolean("deep_void:eyekinSummoned");
+        String flag = TdvBugFixHelper.has1996Content() ? "eyekinSummoned" : "deep_void:eyekinSummoned";
+        boolean summoned = itemstack.hasTag() && itemstack.getTag().getBoolean(flag);
         if (!summoned) {
             if (player.hasEffect(TheDeepVoidModMobEffects.WEAVER_CURSE.get())) {
                 return;
@@ -66,7 +68,7 @@ public abstract class EyekinSaddleOptimizeMixin {
                     BlockPos.containing(x, y, z),
                     MobSpawnType.MOB_SUMMONED
             );
-            if (spawned == null) {
+            if (spawned == null || !spawned.isAddedToWorld()) {
                 return;
             }
             spawned.setYRot(serverLevel.getRandom().nextFloat() * 360.0F);
@@ -75,7 +77,7 @@ public abstract class EyekinSaddleOptimizeMixin {
                 tamable.tame(player);
             }
             CompoundTag tag = itemstack.getOrCreateTag();
-            tag.putBoolean("deep_void:eyekinSummoned", true);
+            tag.putBoolean(flag, true);
             tag.putUUID(TDV_TAG_EYEKIN_UUID, spawned.getUUID());
             player.getCooldowns().addCooldown(itemstack.getItem(), 200);
             return;
@@ -113,7 +115,7 @@ public abstract class EyekinSaddleOptimizeMixin {
         }
         // 无论坐骑已召回还是早已死亡/丢失，都重置召唤标记防止鞍具永久报废
         CompoundTag outTag = itemstack.getOrCreateTag();
-        outTag.putBoolean("deep_void:eyekinSummoned", false);
+        outTag.putBoolean(flag, false);
         outTag.remove(TDV_TAG_EYEKIN_UUID);
         player.getCooldowns().addCooldown(itemstack.getItem(), 20);
     }

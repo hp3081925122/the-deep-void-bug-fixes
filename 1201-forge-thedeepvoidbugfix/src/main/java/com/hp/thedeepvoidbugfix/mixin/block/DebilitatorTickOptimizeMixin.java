@@ -14,6 +14,7 @@ import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.sombrius.thedeepvoid.init.TheDeepVoidModMobEffects;
 import net.sombrius.thedeepvoid.procedures.DebilitatorOnTickUpdateProcedure;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -22,6 +23,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * 修复 MCR-10 / MCR-32：将 DebilitatorOnTickUpdateProcedure 每 20 tick 扫描 600x600x600 全实体并排序
  * 重构为纯服务端遍历 serverLevel.players() 进行包围盒距离判定，保持游戏逻辑完全等价并消除巨型卡顿。
  */
+@Pseudo
 @Mixin(value = DebilitatorOnTickUpdateProcedure.class, remap = false)
 public abstract class DebilitatorTickOptimizeMixin {
 

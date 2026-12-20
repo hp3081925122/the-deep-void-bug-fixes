@@ -45,6 +45,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.entity.living.LivingFallEvent;
 import net.minecraftforge.eventbus.api.Event;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.sombrius.thedeepvoid.TheDeepVoidMod;
@@ -53,10 +54,8 @@ import net.sombrius.thedeepvoid.entity.BigShadeArrowEntity;
 import net.sombrius.thedeepvoid.entity.BoneBallProjectileEntity;
 import net.sombrius.thedeepvoid.entity.FlareEntity;
 import net.sombrius.thedeepvoid.entity.ForsakenEntity;
-import net.sombrius.thedeepvoid.entity.HivemindTentaclesEntity;
 import net.sombrius.thedeepvoid.entity.LavenditeShardProjEntity;
 import net.sombrius.thedeepvoid.entity.MimicEntity;
-import net.sombrius.thedeepvoid.entity.MisanthropicHivemindEntity;
 import net.sombrius.thedeepvoid.entity.PusBallProjectileEntity;
 import net.sombrius.thedeepvoid.entity.ShadeArrowEntity;
 import net.sombrius.thedeepvoid.init.TheDeepVoidModEntities;
@@ -336,31 +335,20 @@ public final class DamageInterceptSafetyMixin {
     @Mixin(VoidBlessingFallDamageProcedure.class)
     public static abstract class VoidBlessingFallDamageMixin {
 
-        @Inject(
-                method = "execute(Lnet/minecraftforge/eventbus/api/Event;Lnet/minecraft/world/level/LevelAccessor;DDDLnet/minecraft/world/entity/Entity;D)V",
-                at = @At("HEAD"),
-                cancellable = true,
-                remap = false
-        )
-        private static void tdvbugfix$fixVoidBlessingFall(
-                @Nullable Event event,
-                LevelAccessor world,
-                double x,
-                double y,
-                double z,
-                Entity entity,
-                double distance,
-                CallbackInfo ci) {
-            if (!TdvBugFixConfig.isCombatEffectsAndProceduresEnabled()) {
+        // 深坑伤害仅旧版存在。两个版本都从此事件进入，但生成过程的参数不同。
+        @Inject(method = "onEntityFall", at = @At("HEAD"), cancellable = true, remap = false)
+        private static void tdvbugfix$fixVoidBlessingFall(LivingFallEvent event, CallbackInfo ci) {
+            if (!TdvBugFixConfig.isCombatEffectsAndProceduresEnabled() || TdvBugFixHelper.has1996Content()) {
                 return;
             }
             ci.cancel();
-            if (world == null || !(entity instanceof LivingEntity living)) {
+            if (event == null || event.isCanceled() || event.getEntity() == null) {
                 return;
             }
-            if (event != null && event.isCanceled()) {
-                return;
-            }
+            LivingEntity living = event.getEntity();
+            LevelAccessor world = living.level();
+            double x = living.getX(), y = living.getY(), z = living.getZ();
+            double distance = event.getDistance();
 
             boolean canceled = false;
             if (living.hasEffect(TheDeepVoidModMobEffects.VOID_BLESSING.get())) {
@@ -407,7 +395,8 @@ public final class DamageInterceptSafetyMixin {
                 return;
             }
 
-            boolean debilitated = living.hasEffect(TheDeepVoidModMobEffects.DEBILITATED.get());
+            var legacyEffect = TdvBugFixHelper.legacyDebilitated();
+            boolean debilitated = legacyEffect != null && living.hasEffect(legacyEffect);
             boolean trapVulnerableInPit = living.getType().is(TagKey.create(Registries.ENTITY_TYPE, new ResourceLocation("the_deep_void:trap_vulnerable")))
                     && living.level().dimension().equals(ResourceKey.create(Registries.DIMENSION, new ResourceLocation("the_deep_void:the_pit")));
             if ((debilitated || trapVulnerableInPit) && distance >= 8.0) {

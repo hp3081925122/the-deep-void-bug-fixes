@@ -29,7 +29,8 @@ public abstract class SoulForgeOpenTickMixin {
             return;
         }
         ci.cancel();
-        if (!(entity instanceof ServerPlayer player) || !(player.containerMenu instanceof SoulForgeGUIMenu menu)) {
+        if (!(entity instanceof ServerPlayer player) || !(player.containerMenu instanceof SoulForgeGUIMenu menu)
+                || !menu.stillValid(player)) {
             return;
         }
         Map<Integer, Slot> slots = menu.get();

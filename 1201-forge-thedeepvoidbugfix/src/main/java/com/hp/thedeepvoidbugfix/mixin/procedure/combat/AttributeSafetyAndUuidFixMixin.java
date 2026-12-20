@@ -228,7 +228,7 @@ public final class AttributeSafetyAndUuidFixMixin {
                     && living.getItemBySlot(EquipmentSlot.CHEST).is(TheDeepVoidModItems.BLOODSTONE_ARMOR_CHESTPLATE.get())
                     && living.getItemBySlot(EquipmentSlot.LEGS).is(TheDeepVoidModItems.BLOODSTONE_ARMOR_LEGGINGS.get())
                     && living.getItemBySlot(EquipmentSlot.FEET).is(TheDeepVoidModItems.BLOODSTONE_ARMOR_BOOTS.get())) {
-                tdvbugfix$ensureModifier(atkAttr, TDVBUGFIX_BLOODSTONE_CLAWS, "bloodstoneClawsAttack", DeepVoidConfigConfiguration.BLOODSTONEARMORBONUS.get());
+                tdvbugfix$armorBonus(atkAttr, TDVBUGFIX_BLOODSTONE_CLAWS, "bloodstoneClawsAttack", DeepVoidConfigConfiguration.BLOODSTONEARMORBONUS.get());
             } else {
                 tdvbugfix$removeModifier(atkAttr, TDVBUGFIX_BLOODSTONE_CLAWS);
             }
@@ -239,7 +239,7 @@ public final class AttributeSafetyAndUuidFixMixin {
                     && living.getItemBySlot(EquipmentSlot.CHEST).is(TheDeepVoidModItems.HUNTERS_CHESTPLATE.get())
                     && living.getItemBySlot(EquipmentSlot.LEGS).is(TheDeepVoidModItems.HUNTERS_LEGGINGS.get())
                     && living.getItemBySlot(EquipmentSlot.FEET).is(TheDeepVoidModItems.HUNTERS_BOOTS.get())) {
-                tdvbugfix$ensureModifier(atkAttr, TDVBUGFIX_HUNTER_CLAWS, "hunterClawsAttack", DeepVoidConfigConfiguration.HUNTERARMORBONUS.get());
+                tdvbugfix$armorBonus(atkAttr, TDVBUGFIX_HUNTER_CLAWS, "hunterClawsAttack", DeepVoidConfigConfiguration.HUNTERARMORBONUS.get());
             } else {
                 tdvbugfix$removeModifier(atkAttr, TDVBUGFIX_HUNTER_CLAWS);
             }
@@ -250,7 +250,7 @@ public final class AttributeSafetyAndUuidFixMixin {
                     && living.getItemBySlot(EquipmentSlot.CHEST).is(TheDeepVoidModItems.PLAGUE_DOCTOR_CHESTPLATE.get())
                     && living.getItemBySlot(EquipmentSlot.LEGS).is(TheDeepVoidModItems.PLAGUE_DOCTOR_LEGGINGS.get())
                     && living.getItemBySlot(EquipmentSlot.FEET).is(TheDeepVoidModItems.PLAGUE_DOCTOR_BOOTS.get())) {
-                tdvbugfix$ensureModifier(atkAttr, TDVBUGFIX_PLAGUE_SCYTHES, "plagueScythesAttack", DeepVoidConfigConfiguration.PLAGUEARMORBONUS.get());
+                tdvbugfix$armorBonus(atkAttr, TDVBUGFIX_PLAGUE_SCYTHES, "plagueScythesAttack", DeepVoidConfigConfiguration.PLAGUEARMORBONUS.get());
             } else {
                 tdvbugfix$removeModifier(atkAttr, TDVBUGFIX_PLAGUE_SCYTHES);
             }
@@ -260,7 +260,7 @@ public final class AttributeSafetyAndUuidFixMixin {
                     && living.getItemBySlot(EquipmentSlot.CHEST).is(TheDeepVoidModItems.GRIM_ROTTEN_BONE_CHESTPLATE.get())
                     && living.getItemBySlot(EquipmentSlot.LEGS).is(TheDeepVoidModItems.GRIM_ROTTEN_BONE_LEGGINGS.get())
                     && living.getItemBySlot(EquipmentSlot.FEET).is(TheDeepVoidModItems.GRIM_ROTTEN_BONE_BOOTS.get())) {
-                tdvbugfix$ensureModifier(atkAttr, TDVBUGFIX_GRIM_SCYTHES, "grimrottenScythesAttack", DeepVoidConfigConfiguration.GRIMROTTENARMORBONUS.get());
+                tdvbugfix$armorBonus(atkAttr, TDVBUGFIX_GRIM_SCYTHES, "grimrottenScythesAttack", DeepVoidConfigConfiguration.GRIMROTTENARMORBONUS.get());
             } else {
                 tdvbugfix$removeModifier(atkAttr, TDVBUGFIX_GRIM_SCYTHES);
             }
@@ -276,10 +276,33 @@ public final class AttributeSafetyAndUuidFixMixin {
         }
 
         @Unique
-        private static void tdvbugfix$ensureModifier(@Nullable AttributeInstance attr, UUID uuid, String name, double value) {
-            if (attr != null && attr.getModifier(uuid) == null) {
-                attr.addTransientModifier(new AttributeModifier(uuid, name, value, AttributeModifier.Operation.ADDITION));
+        private static void tdvbugfix$armorBonus(@Nullable AttributeInstance attr, UUID uuid, String name, double value) {
+            if (TdvBugFixHelper.has1996Content()) {
+                tdvbugfix$setModifier(attr, uuid, name, value / 100.0, AttributeModifier.Operation.MULTIPLY_TOTAL);
+            } else {
+                tdvbugfix$ensureModifier(attr, uuid, name, value);
             }
+        }
+
+        @Unique
+        private static void tdvbugfix$ensureModifier(@Nullable AttributeInstance attr, UUID uuid, String name, double value) {
+            tdvbugfix$setModifier(attr, uuid, name, value, AttributeModifier.Operation.ADDITION);
+        }
+
+        @Unique
+        private static void tdvbugfix$setModifier(@Nullable AttributeInstance attr, UUID uuid, String name,
+                                                 double value, AttributeModifier.Operation operation) {
+            if (attr == null || !Double.isFinite(value)) {
+                return;
+            }
+            AttributeModifier existing = attr.getModifier(uuid);
+            if (existing != null) {
+                if (existing.getOperation() == operation && existing.getAmount() == value) {
+                    return;
+                }
+                attr.removeModifier(uuid);
+            }
+            attr.addTransientModifier(new AttributeModifier(uuid, name, value, operation));
         }
 
         @Unique

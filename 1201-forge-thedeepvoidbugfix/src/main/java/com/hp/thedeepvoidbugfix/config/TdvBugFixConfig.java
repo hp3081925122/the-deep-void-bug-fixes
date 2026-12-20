@@ -1,5 +1,12 @@
 package com.hp.thedeepvoidbugfix.config;
 
+import com.electronwill.nightconfig.toml.TomlParser;
+import com.hp.thedeepvoidbugfix.TheDeepVoidBugFixMod;
+import net.minecraftforge.fml.loading.FMLPaths;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import net.minecraftforge.common.ForgeConfigSpec;
 
 /**
@@ -23,6 +30,29 @@ public final class TdvBugFixConfig {
     }
 
     private TdvBugFixConfig() {
+    }
+
+    // 方块构造和实体注册发生在 Forge 加载通用配置之前。只读一次，不创建或改写配置文件。
+    private record Startup(boolean blocks, boolean entities) {
+        private static final Startup VALUES = load();
+
+        private static Startup load() {
+            Path path = FMLPaths.CONFIGDIR.get().resolve(TheDeepVoidBugFixMod.MOD_ID + "-common.toml");
+            if (Files.isRegularFile(path)) {
+                try (var reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
+                    var config = new TomlParser().parse(reader);
+                    Startup values = new Startup(
+                            !Boolean.FALSE.equals(config.get(COMMON.fixBlocksMapColorsAndBlockEntities.getPath())),
+                            !Boolean.FALSE.equals(config.get(COMMON.fixEntitiesProjectilesAndSpawning.getPath())));
+                    TheDeepVoidBugFixMod.LOGGER.debug("Read The Deep Void startup settings: {}", values);
+                    return values;
+                } catch (IOException | RuntimeException ex) {
+                    TheDeepVoidBugFixMod.LOGGER.warn("Unable to read startup settings at {}, using defaults", path, ex);
+                }
+            }
+            return new Startup(COMMON.fixBlocksMapColorsAndBlockEntities.getDefault(),
+                    COMMON.fixEntitiesProjectilesAndSpawning.getDefault());
+        }
     }
 
     private static boolean getCommon(ForgeConfigSpec.BooleanValue value) {
@@ -50,11 +80,11 @@ public final class TdvBugFixConfig {
     }
 
     public static boolean isBlocksAndBlockEntitiesEnabled() {
-        return getCommon(COMMON.fixBlocksMapColorsAndBlockEntities);
+        return COMMON_SPEC.isLoaded() ? COMMON.fixBlocksMapColorsAndBlockEntities.get() : Startup.VALUES.blocks();
     }
 
     public static boolean isEntitiesAndProjectilesEnabled() {
-        return getCommon(COMMON.fixEntitiesProjectilesAndSpawning);
+        return COMMON_SPEC.isLoaded() ? COMMON.fixEntitiesProjectilesAndSpawning.get() : Startup.VALUES.entities();
     }
 
     public static boolean isCombatEffectsAndProceduresEnabled() {
@@ -106,13 +136,13 @@ public final class TdvBugFixConfig {
                     .comment("修复物理专用服务端上 57 个物品 Tooltip、ItemTooltipEvent、ItemAnimationFactory 与维度客户端直引导致的崩溃。")
                     .define("fixDedicatedServerCrashes", true);
             fixContainersPacketsAndDupes = builder
-                    .comment("修复坏死皮背包、入殓师交易、灵魂熔炉、按键坐骑包、饕餮方块 ItemStack.EMPTY 污染、古罐、拟态之心、无限箭袋、经验瓶等刷物/越权漏洞，以及 4 个自定义容器 moveItemStackTo 合并分支误传槽内物品栈校验 mayPlace（MCR-61）。")
+                    .comment("修复坏死皮背包、入殓师交易、灵魂熔炉、按键坐骑包、饕餮方块 ItemStack.EMPTY 污染、古罐、拟态之心、无限箭袋、经验瓶等刷物/越权漏洞，以及灵魂熔炉预览、鱼笼绑定、选择界面与自定义容器 moveItemStackTo 合并分支误传槽内物品栈校验 mayPlace（MCR-61）。")
                     .define("fixContainersPacketsAndDupes", true);
             builder.pop();
 
             builder.push("world_blocks_and_entities");
             fixBlocksMapColorsAndBlockEntities = builder
-                    .comment("补齐 299 个可见方块 MapColor、修复 6 块挖掘工具硬编码与光照/碰撞/计划刻风暴、加固全部 14 个方块实体并阻断石棺等伪容器吞物。")
+                    .comment("补齐可见方块 MapColor、修复 6 块挖掘工具硬编码与光照/碰撞/计划刻风暴、加固全部方块实体并阻断石棺等伪容器吞物。构造期设置重启后生效。")
                     .define("fixBlocksMapColorsAndBlockEntities", true);
             fixEntitiesProjectilesAndSpawning = builder
                     .comment("收敛 190 实体追踪半径与 57 处 MobCategory 错配、修复野生可驯服怪物占刷怪池与大半径刷怪扫描、加固 54 种投射物、108 实体冗余尺寸刷新、4 种 /kill 杀不死实体与 34 种爆炸免疫实体漏判 PLAYER_EXPLOSION（MCR-60）。")

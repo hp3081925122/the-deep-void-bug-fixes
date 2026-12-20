@@ -1,5 +1,7 @@
 package com.hp.thedeepvoidbugfix.helper;
 
+import java.nio.file.Files;
+import java.util.UUID;
 import net.minecraft.advancements.Advancement;
 import net.minecraft.advancements.AdvancementProgress;
 import net.minecraft.core.BlockPos;
@@ -12,6 +14,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -28,6 +31,9 @@ import net.minecraft.world.level.portal.PortalInfo;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.ToolAction;
 import net.minecraftforge.common.util.ITeleporter;
+import net.minecraftforge.fml.ModList;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.sombrius.thedeepvoid.init.TheDeepVoidModItems;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Function;
@@ -36,6 +42,61 @@ import java.util.function.Function;
  * The Deep Void Bug Fixes 共享安全工具类，供全部 Mixin 与事件处理器复用。
  */
 public final class TdvBugFixHelper {
+    public static void clearEyekinSaddle(Player player, UUID mountId) {
+        // 只清理绑定当前坐骑的原始鞍栈，避免重置同一玩家的其他坐骑。
+        var inv = player.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            var stack = inv.getItem(i);
+            var tag = stack.getTag();
+            if (stack.is(TheDeepVoidModItems.EYEKIN_SADDLE.get()) && tag != null
+                    && tag.hasUUID("tdvbugfix_eyekin_uuid")
+                    && mountId.equals(tag.getUUID("tdvbugfix_eyekin_uuid"))) {
+                tag.putBoolean(has1996Content() ? "eyekinSummoned" : "deep_void:eyekinSummoned", false);
+                tag.remove("tdvbugfix_eyekin_uuid");
+                inv.setChanged();
+            }
+        }
+    }
+
+    public static boolean validChoice(Player player, String menuName, int button, int x, int y, int z) {
+        if (!(player instanceof ServerPlayer) || !player.isAlive() || player.isSpectator() || button < 0 || button > 2
+                || !(player.containerMenu instanceof TdvChoiceMenu menu) || !menu.tdvbugfix$matchesChoice(player, x, y, z)) {
+            return false;
+        }
+        ResourceLocation id = ForgeRegistries.MENU_TYPES.getKey(player.containerMenu.getType());
+        return id != null && id.getNamespace().equals("the_deep_void") && id.getPath().equals(menuName)
+                && player.level().hasChunkAt(new BlockPos(x, y, z));
+    }
+
+    private static final ResourceLocation LOADED = new ResourceLocation("the_deep_void", "locked_and_loaded");
+
+    public static double firstShotMultiplier(ItemStack gun, double shots, int capacity) {
+        if (shots != capacity || !has1996Content()) {
+            return 1.0;
+        }
+        var enchantment = ForgeRegistries.ENCHANTMENTS.getValue(LOADED);
+        return enchantment == null ? 1.0 : 1.0 + 0.3 * gun.getEnchantmentLevel(enchantment);
+    }
+
+    private static final ResourceLocation DEBILITATED = new ResourceLocation("the_deep_void", "debilitated");
+
+    // 直到资源加载或实际游戏过程才检查原作文件。启动引导期间不要提前解析新旧版的可选类。
+    private static final class Features {
+        private static final boolean FISH_TRAPS = Files.isRegularFile(ModList.get()
+                .getModContainerById("the_deep_void").orElseThrow().getModInfo().getOwningFile().getFile()
+                .findResource("net/sombrius/thedeepvoid/world/inventory/FishTrapMenu.class"));
+    }
+
+    public static boolean has1996Content() {
+        return Features.FISH_TRAPS;
+    }
+
+    // 1.99.6 移除了深坑和虚弱效果，共用过程不能直接引用旧版注册字段。
+    @Nullable
+    public static MobEffect legacyDebilitated() {
+        return ForgeRegistries.MOB_EFFECTS.getValue(DEBILITATED);
+    }
+
 
     /** 服务端停服时回调清空 TheDeepVoidMod.workQueue */
     public static volatile Runnable clearWorkQueueCallback;

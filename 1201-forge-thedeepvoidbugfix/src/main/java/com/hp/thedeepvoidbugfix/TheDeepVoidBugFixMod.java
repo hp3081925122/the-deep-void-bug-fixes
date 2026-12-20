@@ -33,7 +33,6 @@ import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.config.ModConfig;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
-import net.minecraftforge.registries.ForgeRegistries;
 import net.sombrius.thedeepvoid.init.TheDeepVoidModBlocks;
 import net.sombrius.thedeepvoid.init.TheDeepVoidModItems;
 import org.apache.logging.log4j.LogManager;
@@ -73,25 +72,23 @@ public final class TheDeepVoidBugFixMod {
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, this::onBlockBreak);
     }
 
-    /**
-     * 注册 Pack.Position.TOP 内置客户端覆盖资源包，保证 Forge 1.20.1 下语言与音频流式配置覆盖原模组（MCR-44）。
-     */
+    /** 只挂载原作当前分支的掉落表、结构、语言和音效资源。 */
     private void onAddPackFinders(AddPackFindersEvent event) {
-        if (event.getPackType() != PackType.CLIENT_RESOURCES) {
-            return;
-        }
+        boolean client = event.getPackType() == PackType.CLIENT_RESOURCES;
         var containerOpt = ModList.get().getModContainerById(MOD_ID);
         if (containerOpt.isEmpty()) {
             return;
         }
+        boolean updated = TdvBugFixHelper.has1996Content();
         Path packPath = containerOpt.get().getModInfo().getOwningFile().getFile()
-                .findResource("resourcepacks/thedeepvoidbugfix_overrides");
+                .findResource(updated ? "resourcepacks/thedeepvoidbugfix_1996" : "resourcepacks/thedeepvoidbugfix_overrides");
+        LOGGER.debug("Loading {} overrides for The Deep Void {}", event.getPackType(), updated ? "1.99.6" : "1.99.5");
         Pack pack = Pack.readMetaAndCreate(
-                MOD_ID + ":client_overrides",
+                MOD_ID + (client ? ":client_overrides" : ":server_overrides"),
                 Component.literal("The Deep Void Bug Fixes Overrides"),
                 true,
                 id -> new PathPackResources(id, packPath, true),
-                PackType.CLIENT_RESOURCES,
+                event.getPackType(),
                 Pack.Position.TOP,
                 PackSource.BUILT_IN
         );

@@ -13,8 +13,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * 修复 MCR-14 与 MCR-44：在 TheDeepVoidModEntities 注册入口统一收敛全部 190 个实体的追踪区块数，
- * 并精确修正 57 个误标为 MONSTER 的非敌对实体 MobCategory（46 MISC / 9 CREATURE / 2 AMBIENT）。
+ * 修复 MCR-14 与 MCR-44：在 TheDeepVoidModEntities 注册入口统一收敛原作实体的追踪区块数，
+ * 并精确修正 误标为 MONSTER 的非敌对实体 MobCategory。
  */
 @Mixin(value = TheDeepVoidModEntities.class, remap = false)
 public abstract class EntityTypeRegistrationMixin {

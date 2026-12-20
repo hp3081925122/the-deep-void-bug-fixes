@@ -1,6 +1,7 @@
 package com.hp.thedeepvoidbugfix.mixin.entity;
 
 import com.hp.thedeepvoidbugfix.config.TdvBugFixConfig;
+import com.hp.thedeepvoidbugfix.helper.TdvBugFixHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -67,7 +68,7 @@ public abstract class MaskedHunterSpawnPredicateMixin {
         ResourceKey<Level> dimension = serverLevel != null
                 ? serverLevel.dimension()
                 : (world instanceof Level lv ? lv.dimension() : Level.OVERWORLD);
-        if (dimension != Level.OVERWORLD) {
+        if (!TdvBugFixHelper.has1996Content() && dimension != Level.OVERWORLD) {
             cir.setReturnValue(false);
             return;
         }

@@ -17,6 +17,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
@@ -356,7 +357,8 @@ public final class WorldGriefAndToolFixesMixin {
             }
             ItemStack held = living.getMainHandItem();
             // 使用标准 ToolActions.SHEARS_DIG 与 Tags.Items.SHEARS，兼容所有模组剪刀（MCR-08）
-            if (!held.is(Tags.Items.SHEARS) && !TdvBugFixHelper.hasToolAction(held, ToolActions.SHEARS_DIG)) {
+            boolean shears = held.is(Tags.Items.SHEARS) || TdvBugFixHelper.hasToolAction(held, ToolActions.SHEARS_DIG);
+            if (!shears && !(TdvBugFixHelper.has1996Content() && held.getEnchantmentLevel(Enchantments.SILK_TOUCH) > 0)) {
                 return;
             }
 
@@ -373,11 +375,14 @@ public final class WorldGriefAndToolFixesMixin {
                     || broken == TheDeepVoidModBlocks.GOO_GROWTH.get()
                     || broken == TheDeepVoidModBlocks.VOID_GROWTH.get()
                     || broken == TheDeepVoidModBlocks.TENDONS.get()
-                    || broken == TheDeepVoidModBlocks.EYE_TENDONS.get()) {
+                    || broken == TheDeepVoidModBlocks.EYE_TENDONS.get()
+                    || (TdvBugFixHelper.has1996Content() && broken == TheDeepVoidModBlocks.PROTRUDING_MARROW.get())) {
                 ItemEntity drop = new ItemEntity(serverLevel, x + 0.5, y + 0.5, z + 0.5, new ItemStack(broken));
                 drop.setPickUpDelay(10);
                 serverLevel.addFreshEntity(drop);
-                TdvBugFixHelper.safeHurtAndBreak(held, 1, living);
+                if (shears) {
+                    TdvBugFixHelper.safeHurtAndBreak(held, 1, living);
+                }
             }
         }
     }

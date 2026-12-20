@@ -8,13 +8,13 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraftforge.items.IItemHandler;
+import net.minecraftforge.items.ItemStackHandler;
 import net.minecraftforge.registries.ForgeRegistries;
-import net.sombrius.thedeepvoid.init.TheDeepVoidModBlocks;
 import net.sombrius.thedeepvoid.init.TheDeepVoidModItems;
 import net.sombrius.thedeepvoid.world.inventory.SoulForgeGUIMenu;
 import org.spongepowered.asm.mixin.Final;
@@ -23,6 +23,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -30,7 +31,7 @@ import java.util.Map;
 
 /**
  * 修复 B1-P0-04 / B11-P0-05：
- * 1. 加固 SoulForgeGUIMenu#stillValid 校验存活、距离与灵魂熔炉方块存在；
+ * 1. 输出预览单独存在当前菜单，漏斗、保存与拆除都只处理真实库存；
  * 2. 阻断客户端 slotChanged 发包扣料路径；
  * 3. 在 quickMoveStack 槽 2（Shift+左键输出）服务端按真实移走数量原子扣除槽 0 与槽 1 原料。
  */
@@ -47,9 +48,6 @@ public abstract class SoulForgeMenuMixin extends AbstractContainerMenu {
     private Map<Integer, Slot> customSlots;
 
     @Shadow(remap = false)
-    private ContainerLevelAccess access;
-
-    @Shadow(remap = false)
     public int x;
 
     @Shadow(remap = false)
@@ -62,17 +60,11 @@ public abstract class SoulForgeMenuMixin extends AbstractContainerMenu {
         super(null, 0);
     }
 
-    @Inject(method = "stillValid", at = @At("HEAD"), cancellable = true)
-    private void tdvbugfix$strictSoulForgeStillValid(Player player, CallbackInfoReturnable<Boolean> cir) {
-        if (!TdvBugFixConfig.isContainerAndPacketFixesEnabled()) {
-            return;
-        }
-        cir.cancel();
-        if (player == null || !player.isAlive() || player.isSpectator()) {
-            cir.setReturnValue(false);
-            return;
-        }
-        cir.setReturnValue(AbstractContainerMenu.stillValid(this.access, player, TheDeepVoidModBlocks.SOUL_FORGE.get()));
+    @ModifyArg(method = "<init>", at = @At(value = "INVOKE",
+            target = "Lnet/sombrius/thedeepvoid/world/inventory/SoulForgeGUIMenu$3;<init>(Lnet/sombrius/thedeepvoid/world/inventory/SoulForgeGUIMenu;Lnet/minecraftforge/items/IItemHandler;III)V",
+            remap = false), index = 1, remap = false)
+    private IItemHandler tdvbugfix$isolatePreview(IItemHandler storage) {
+        return TdvBugFixConfig.isContainerAndPacketFixesEnabled() ? new ItemStackHandler(3) : storage;
     }
 
     @Inject(method = "slotChanged", at = @At("HEAD"), cancellable = true, remap = false)
@@ -88,6 +80,10 @@ public abstract class SoulForgeMenuMixin extends AbstractContainerMenu {
             return;
         }
         cir.cancel();
+        if (player.containerMenu != this || !this.stillValid(player)) {
+            cir.setReturnValue(ItemStack.EMPTY);
+            return;
+        }
         Slot slot0 = this.customSlots.get(0);
         Slot slot1 = this.customSlots.get(1);
         Slot slot2 = this.customSlots.get(2);

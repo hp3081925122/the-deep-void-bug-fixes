@@ -1,24 +1,40 @@
 # The Deep Void Bug Fixes
 
-A comprehensive bug-fix, stability, compatibility, and performance patch mod for **The Deep Void (`1.99.5`, Minecraft 1.20.1 Forge)**.
+Patch **1.0.5** supports The Deep Void **1.99.5 and 1.99.6** on Minecraft 1.20.1 Forge. Install the patch together with The Deep Void and GeckoLib on the server and on each client. Tested with Forge 47.4.23, Java 17 and GeckoLib 4.8.3.
 
-Based on a 100% class-by-class audit of all **3,118** classes, **2,695** datapack files, and **5,169** client assets in The Deep Void, this patch ships **275 Mixins** (233 common + 42 client), **94 datapack overrides**, and an **8-file top-priority built-in client resource override pack**, with modular switches in `thedeepvoidbugfix-common.toml` and `thedeepvoidbugfix-client.toml`.
+**Back up your saves.** The [upstream 1.99.6 release notes](https://modrinth.com/mod/sombrius-the-deep-void/version/cLBb1Zsf) warn that opening old worlds with that release can corrupt them. Keep a 1.99.5 world on 1.99.5. Start a new world for 1.99.6.
 
-## Highlights
-- **Core & Dedicated Server Stability**: Hardens `workQueue`, thread-safe startup registrations (`ComposterBlock`, `GameRules`, `ItemBlockRenderTypes`), dedicated server `Screen`/`Minecraft` client-class isolation across 57 item tooltips & `ItemAnimationFactory`, FakePlayer null-channel safety, `PlayerAdvancements` null guard, and `WIN_GAME` cross-dimension transfer fixes.
-- **Anti-Dupe & Container Security**: Hardens all 12 keybinding packets and 4 GUI packets; fixes Undertaker cross-container item duplication, Soul Forge & Undertaker `onTake` 0-cost duping, portable crafting table remote exploits, `NecrosedSkinBackpack` anvil NPE & nesting exploits, `ItemStack.EMPTY` singleton corruption, `MountFly` duplication/theft, `AncientPot` & `MistedHeart` dupes, and `Bismuth` XP bottle exploits.
-- **Blocks, Tools, Map Visibility & Worldgen**: Assigns `MapColor` to all 299 visible `MapColor.NONE` blocks; removes 6 hardcoded tool checks and supplements standard tags; restores 3 broken `mineBlock` tools; secures all 14 BlockEntities; hardens `StructureFeature`, cleans 13 active structure NBTs, and clamps 6 oversized `delta_feature` configs.
-- **Entities, Combat, Bosses & Effects**: Normalizes 190 entity tracking ranges and 57 misclassified `MobCategory` entries; hardens 54 `AbstractArrow` projectiles and 108 constant-size `GeoEntity` dimension refreshes; fixes Soul Orb shatter lag, Primordial Bone Crawler softlocks, Stalker crashes, `VoidCloak` creative escalation, `Ichor Greatsword` wrong-UUID bonus, `Knightfish` `-99` hunger underflow, `MobEffect` early-expiration & `applyEffectTick` `CME` interruptions, double teleports, and dynamic random loop bounds.
-- **Client Rendering, Assets & Localization**: Optimizes 3 GeckoLib animation factories, switches 112 opaque Geo renderers to `entityCutoutNoCull` (preserving translucent entities), fixes 7 GeoModel `"Head"` bone names, caches 3D armor & 12 `MobRenderer` `bakeLayer` calls, fixes 10 HUD overlays, 15 `ViewportEvent` fog leaks, 4 malformed custom models, streams 5 large music tracks, and fills 162 blank `zh_cn.json` entries plus hardcoded English tooltips/JEI titles.
+## What the patch covers
 
-See [扫描与修复记录.md](扫描与修复记录.md) for the complete technical audit and `MCR-01` ~ `MCR-56` verification checklist.
+- Dedicated server startup, work queue failures, variable synchronization, biome and dimension transitions.
+- Soul Forge crafting, Undertaker trades, backpacks, locks, loot tables, item handlers and menu validation.
+- Entity tracking, projectile lifetime, combat effects, boss encounters, world generation and block behavior.
+- HUDs, models, tooltips, client resource overrides and streamed audio.
+
+The patch detects the installed upstream content and selects the matching data and resource packs. Restart after changing registration settings in `thedeepvoidbugfix-common.toml`. Client settings are in `thedeepvoidbugfix-client.toml`.
 
 ---
 
-# The Deep Void Bug Fixes（深渊虚空漏洞修复）
+# 深渊虚空漏洞修复
 
-面向 **The Deep Void（深渊虚空 `1.99.5`，Minecraft 1.20.1 Forge）** 的专项漏洞修复、兼容性加固与性能优化补丁模组。
+**1.0.5** 支持 Minecraft 1.20.1 Forge 上的深渊虚空 **1.99.5 和 1.99.6**。客户端和服务端均需安装原作、GeckoLib 与本补丁。测试环境使用 Forge 47.4.23、Java 17 和 GeckoLib 4.8.3。
 
-基于对原模组全部 **3,118** 个顶层类、**2,695** 份数据包与 **5,169** 份客户端资源的 100% 深度审计，共包含 **275 个 Mixin**（通用 233 + 客户端 42）、**94 份数据包覆写** 与 **8 份高优先级内置客户端覆盖资源包**，提供 `thedeepvoidbugfix-common.toml` 与 `thedeepvoidbugfix-client.toml` 模块化开关。
+**务必先备份存档。** [原作 1.99.6 发布说明](https://modrinth.com/mod/sombrius-the-deep-void/version/cLBb1Zsf) 提醒用新版打开旧世界可能损坏存档。已有的 1.99.5 世界请继续使用原作 1.99.5，游玩 1.99.6 请新建世界。补丁会自动选择匹配的资源和数据，不提供存档转换功能。
 
-完整扫描基线、社区反馈核实记录、配置说明与 `MCR-01` ~ `MCR-56` 终审表见 [扫描与修复记录.md](扫描与修复记录.md)。
+- 修复灵魂熔炉预览泄漏、重复取锭、容器锁和旧菜单绑定问题，兼容新版骨质鱼笼、暗钢鱼笼及选择界面。
+- 修复无敌帧内误碎灵魂球、眼魔鞍状态、破甲倍率、武器套装加成及原作更新后的掉落覆盖问题。
+- 保留专服稳定性、任务队列、实体追踪、弹射物、渲染、世界生成等修复，补充长音频流式播放。
+
+通用配置为 `thedeepvoidbugfix-common.toml`，客户端配置为 `thedeepvoidbugfix-client.toml`。修改方块构造或实体注册开关后请重启。两版原作的检查结果与范围见[扫描与修复记录](扫描与修复记录.md)。
+
+## 开发与验证
+
+在 `1201-forge-thedeepvoidbugfix` 中使用 JDK 17。将原作 JAR 按 `the_deep_void-1.99.5.jar` 和 `the_deep_void-1.99.6.jar` 命名，放到 `build.gradle` 配置的本地依赖目录。编译基线为 1.99.5。正式包只需构建一次，两个原作版本共用。
+
+```powershell
+.\gradlew.bat jar
+.\gradlew.bat runGameTestServer
+.\gradlew.bat '-PtdvRuntime=1.99.6' runGameTestServer
+```
+
+更换原作版本时务必使用独立的测试目录和新世界。

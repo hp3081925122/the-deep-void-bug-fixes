@@ -11,6 +11,8 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraftforge.items.IItemHandler;
+import net.minecraftforge.items.SlotItemHandler;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.sombrius.thedeepvoid.init.TheDeepVoidModItems;
 import net.sombrius.thedeepvoid.world.inventory.SoulForgeGUIMenu;
@@ -27,7 +29,29 @@ import java.util.Map;
  * 按真实拿取数量原子扣除槽 0 灵魂碎片与槽 1 下界合金锭，彻底封堵 100% 零消耗无限刷锭。
  */
 @Mixin(targets = "net.sombrius.thedeepvoid.world.inventory.SoulForgeGUIMenu$3")
-public abstract class SoulForgeOutputSlotMixin {
+public abstract class SoulForgeOutputSlotMixin extends SlotItemHandler {
+
+    protected SoulForgeOutputSlotMixin(IItemHandler handler, int index, int x, int y) {
+        super(handler, index, x, y);
+    }
+
+    @Override
+    public boolean mayPickup(Player player) {
+        if (!TdvBugFixConfig.isContainerAndPacketFixesEnabled() || player.level().isClientSide()) {
+            return super.mayPickup(player);
+        }
+        // 两个玩家可以同时打开同一座熔炉。旧预览不能在下一次刷新前被快捷键或双击取走。
+        if (!(player.containerMenu instanceof SoulForgeGUIMenu menu) || !menu.stillValid(player)
+                || menu.get().get(2) != this) {
+            return false;
+        }
+        ItemStack shard = menu.get().get(0).getItem();
+        ItemStack ingot = menu.get().get(1).getItem();
+        ItemStack result = getItem();
+        return shard.is(TheDeepVoidModItems.SOUL_SHARD.get()) && ingot.is(Items.NETHERITE_INGOT)
+                && result.is(TheDeepVoidModItems.SOUL_FUSED_INGOT.get())
+                && result.getCount() == Math.min(shard.getCount(), ingot.getCount());
+    }
 
     @Unique
     private static final ResourceLocation TDV_SOUND_ANVIL = new ResourceLocation("block.anvil.use");
