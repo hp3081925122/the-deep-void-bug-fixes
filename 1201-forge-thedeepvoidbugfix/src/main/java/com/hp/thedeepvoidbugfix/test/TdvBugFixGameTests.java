@@ -80,6 +80,7 @@ import net.sombrius.thedeepvoid.procedures.MimicOnEntityTickUpdateProcedure;
 import net.sombrius.thedeepvoid.procedures.SoulForgeGUIWhileThisGUIIsOpenTickProcedure;
 import net.sombrius.thedeepvoid.world.inventory.NecrosedSkinBackpackGUIMenu;
 import net.sombrius.thedeepvoid.world.inventory.SoulForgeGUIMenu;
+import net.sombrius.thedeepvoid.network.UndertakerTradeGuiButtonMessage;
 import net.sombrius.thedeepvoid.world.inventory.UndertakerTradeGuiMenu;
 import net.sombrius.thedeepvoid.world.inventory.VoidBagGuiMenu;
 import org.spongepowered.asm.mixin.MixinEnvironment;
@@ -129,6 +130,51 @@ public final class TdvBugFixGameTests {
             "eye_trunk", "rotten_wood_root", "stalker_statue",
             "ambrosial_stem"
     );
+
+    @GameTest(template = "empty", timeoutTicks = 40)
+    public static void undertakerTradeInventory(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos rel = new BlockPos(2, 2, 2);
+        BlockPos pos = helper.absolutePos(rel);
+        helper.setBlock(rel, Blocks.CHEST);
+        var chest = (RandomizableContainerBlockEntity) level.getBlockEntity(pos);
+        chest.setItem(0, new ItemStack(Items.EMERALD, 7));
+        chest.setItem(2, new ItemStack(Items.DIAMOND, 3));
+        FakePlayer player = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "tdv-trade"));
+        player.moveTo(pos.getX() + 1.5, pos.getY(), pos.getZ() + 0.5);
+        var merchant = TheDeepVoidModEntities.UNDERTAKER.get().create(level);
+        helper.assertTrue(merchant != null, "未能创建交易商人");
+        merchant.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+        helper.assertTrue(level.addFreshEntity(merchant), "商人未能进入世界");
+        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            player.getPersistentData().putString("undertakerUuid", merchant.getStringUUID());
+            buffer.writeBlockPos(pos);
+            UndertakerTradeGuiMenu menu = new UndertakerTradeGuiMenu(12, player.getInventory(), buffer);
+            player.containerMenu = menu;
+            helper.assertTrue(menu.stillValid(player) && !menu.getSlot(0).hasItem() && !menu.getSlot(2).hasItem(),
+                    "交易菜单错误读取同位置的箱子或丢失商人绑定");
+            var coin = TheDeepVoidModItems.DARK_STEEL_COIN.get();
+            menu.getSlot(0).set(new ItemStack(coin, 5));
+            menu.getSlot(2).set(new ItemStack(Items.APPLE, 2));
+            menu.getSlot(6).set(new ItemStack(coin, 3));
+            UndertakerTradeGuiButtonMessage.handleButtonAction(player, 0, pos.getX(), pos.getY(), pos.getZ());
+            helper.assertTrue(menu.getSlot(1).getItem().getCount() == 2, "交易预览不正确");
+            menu.quickMoveStack(player, 1);
+            helper.assertTrue(player.getInventory().countItem(Items.APPLE) == 2 && menu.getSlot(0).getItem().getCount() == 2
+                    && !menu.getSlot(1).hasItem(), "交易交付或扣款不正确");
+            menu.removed(player);
+            helper.assertTrue(player.getInventory().countItem(coin) == 2, "关闭交易菜单没有退还余款");
+            helper.assertTrue(chest.getItem(0).is(Items.EMERALD) && chest.getItem(0).getCount() == 7
+                    && chest.getItem(2).is(Items.DIAMOND) && chest.getItem(2).getCount() == 3
+                    && chest.getItem(1).isEmpty() && chest.getItem(6).isEmpty(), "同位置箱子内容被交易修改");
+            TheDeepVoidBugFixMod.LOGGER.debug("Verified isolated Undertaker trade inventory, payment and refund");
+        } finally {
+            buffer.release();
+            merchant.discard();
+        }
+        helper.succeed();
+    }
 
     @GameTest(template = "empty", timeoutTicks = 40)
     public static void storageBindingAndPreview(GameTestHelper helper) {

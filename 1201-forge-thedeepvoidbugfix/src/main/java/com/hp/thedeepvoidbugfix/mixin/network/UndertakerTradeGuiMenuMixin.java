@@ -1,6 +1,7 @@
 package com.hp.thedeepvoidbugfix.mixin.network;
 
 import com.hp.thedeepvoidbugfix.config.TdvBugFixConfig;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -10,6 +11,8 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
 import net.sombrius.thedeepvoid.entity.UndertakerEntity;
 import net.sombrius.thedeepvoid.init.TheDeepVoidModItems;
@@ -20,6 +23,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -52,6 +56,13 @@ public abstract class UndertakerTradeGuiMenuMixin extends AbstractContainerMenu 
 
     protected UndertakerTradeGuiMenuMixin() {
         super(null, 0);
+    }
+
+    // 交易坐标用于定位商人，不能把同格方块的物品栏当作菜单的临时库存。
+    @Redirect(method = "<init>", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/level/Level;getBlockEntity(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/entity/BlockEntity;"))
+    private BlockEntity tdvbugfix$isolateTradeInventory(Level level, BlockPos pos) {
+        return TdvBugFixConfig.isContainerAndPacketFixesEnabled() ? null : level.getBlockEntity(pos);
     }
 
     @Inject(method = "stillValid", at = @At("HEAD"), cancellable = true)
